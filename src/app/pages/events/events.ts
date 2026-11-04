@@ -58,7 +58,7 @@ export class Events {
             key: 'inQuote',
             value: 'En Cotización'
         },
-         {
+        {
             key: 'approved',
             value: 'Cotización Aprobada'
         },
@@ -122,7 +122,7 @@ export class Events {
         pending: 'Por Liquidar',
         completed: 'Finalizado',
         inQuote: 'En Cotización',
-        approved:'Cotización Aprobada'
+        approved: 'Cotización Aprobada'
     };
 
     form!: FormGroup;
@@ -215,12 +215,10 @@ export class Events {
 
     constructor(private fb: FormBuilder) {
         this.loadData();
-        this.searchInput$
-            .pipe(debounceTime(400), distinctUntilChanged(), takeUntil(this.destroy$))
-            .subscribe((value) => {
-                this.searchValue = value;
-                this.emitFilters();
-            });
+        this.searchInput$.pipe(debounceTime(400), distinctUntilChanged(), takeUntil(this.destroy$)).subscribe((value) => {
+            this.searchValue = value;
+            this.emitFilters();
+        });
     }
 
     ngOnDestroy(): void {
@@ -353,7 +351,7 @@ export class Events {
             case 'completed':
                 return 'success';
 
-             case 'approved':
+            case 'approved':
                 return 'success';
 
             case 'inQuote':

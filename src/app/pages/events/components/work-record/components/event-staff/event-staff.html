@@ -30,13 +30,7 @@
                     (onSelect)="onSelect($event)"
                     class="w-full sm:w-80"
                 />
-                <p-button
-                    label="Asignar"
-                    icon="pi pi-user-plus"
-                    severity="primary"
-                    [disabled]="!selectedEmployee"
-                    (onClick)="assign()"
-                />
+                <p-button label="Asignar" icon="pi pi-user-plus" severity="primary" [disabled]="!selectedEmployee" (onClick)="assign()" />
             </div>
         </ng-template>
     </p-toolbar>

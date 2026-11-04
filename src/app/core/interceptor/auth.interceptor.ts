@@ -16,9 +16,7 @@ export const AuthInterceptor: HttpInterceptorFn = (req, next) => {
     return from(authService.sessionReady).pipe(
         switchMap(() => {
             const token = authService.accessToken();
-            const authReq = token
-                ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
-                : req;
+            const authReq = token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
 
             return next(authReq);
         }),

@@ -8,9 +8,7 @@
     <p-select [options]="sections()" [(ngModel)]="selectedSection" [checkmark]="true" optionLabel="module" [showClear]="true" placeholder="Seleccionar sección" class="w-full md:w-56" />
     <p-button label="Agregar" icon="pi pi-plus" severity="secondary" class="mr-2" [disabled]="!selectedSection" (onClick)="saveSection()" />
 </div>
-}
-
-@for(section of clientSections(); track section._id) {
+} @for(section of clientSections(); track section._id) {
 
 <div class="mt-5 card">
     <div class="font-semibold text-xl mb-4">{{section.name}}</div>

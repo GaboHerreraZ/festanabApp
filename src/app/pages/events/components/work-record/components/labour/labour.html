@@ -46,13 +46,7 @@
                             <span class="font-semibold">{{ employeeTotalAmount(emp) | currency: 'COP':'symbol':'1.0-0' }}</span>
                         </div>
                         @if(!eventService.isEventCompleted$()) {
-                        <p-button
-                            icon="pi pi-plus"
-                            label="Nuevo Registro"
-                            severity="secondary"
-                            size="small"
-                            (click)="openNewForEmployee(emp); $event.stopPropagation()"
-                        />
+                        <p-button icon="pi pi-plus" label="Nuevo Registro" severity="secondary" size="small" (click)="openNewForEmployee(emp); $event.stopPropagation()" />
                         }
                     </div>
                 </div>
@@ -124,19 +118,7 @@
                     </div>
                     <div class="col-span-12 md:col-span-6">
                         <label for="endTime" class="block font-bold">Hora Fin</label>
-                        <p-datepicker
-                            class="w-full"
-                            formControlName="endTime"
-                            [appendTo]="'body'"
-                            [showTime]="true"
-                            hourFormat="12"
-                            dateFormat="dd M yy"
-                            [stepMinute]="15"
-                            [maxDate]="today"
-                            [iconDisplay]="'input'"
-                            [showIcon]="true"
-                            inputId="endTime"
-                        >
+                        <p-datepicker class="w-full" formControlName="endTime" [appendTo]="'body'" [showTime]="true" hourFormat="12" dateFormat="dd M yy" [stepMinute]="15" [maxDate]="today" [iconDisplay]="'input'" [showIcon]="true" inputId="endTime">
                             <ng-template #inputicon let-clickCallBack="clickCallBack">
                                 <i class="pi pi-clock" (click)="clickCallBack($event)"></i>
                             </ng-template>
@@ -155,28 +137,13 @@
     </ng-template>
 </p-dialog>
 
-<p-dialog
-    [(visible)]="rejectDialog"
-    [style]="{ width: '90vw', maxWidth: '480px' }"
-    [breakpoints]="{ '640px': '95vw' }"
-    header="Rechazar Hora"
-    [modal]="true"
-    (onHide)="closeRejectDialog()"
->
+<p-dialog [(visible)]="rejectDialog" [style]="{ width: '90vw', maxWidth: '480px' }" [breakpoints]="{ '640px': '95vw' }" header="Rechazar Hora" [modal]="true" (onHide)="closeRejectDialog()">
     <ng-template #content>
         <div class="flex flex-col gap-4">
             <p class="text-sm text-gray-600 m-0">Indica el motivo del rechazo. Esta observación quedará registrada en la hora.</p>
             <div>
                 <label for="observations" class="block font-bold mb-2">Observaciones</label>
-                <textarea
-                    id="observations"
-                    pTextarea
-                    [(ngModel)]="rejectObservations"
-                    rows="4"
-                    maxlength="300"
-                    placeholder="Motivo del rechazo"
-                    class="w-full"
-                ></textarea>
+                <textarea id="observations" pTextarea [(ngModel)]="rejectObservations" rows="4" maxlength="300" placeholder="Motivo del rechazo" class="w-full"></textarea>
             </div>
         </div>
     </ng-template>

@@ -19,21 +19,7 @@ import { IEmployeeEvent, IEmployeeEventHour } from '../../core/models/hour';
 @Component({
     selector: 'app-employee-hours-record',
     standalone: true,
-    imports: [
-        CommonModule,
-        FormsModule,
-        ReactiveFormsModule,
-        ButtonModule,
-        InputTextModule,
-        AccordionModule,
-        TableModule,
-        TagModule,
-        ToastModule,
-        DialogModule,
-        DatePickerModule,
-        TooltipModule,
-        ConfirmDialogModule
-    ],
+    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, AccordionModule, TableModule, TagModule, ToastModule, DialogModule, DatePickerModule, TooltipModule, ConfirmDialogModule],
     providers: [MessageService, ConfirmationService],
     templateUrl: './employee-hours-record.html'
 })
@@ -232,9 +218,7 @@ export class EmployeeHoursRecord implements OnDestroy {
         };
 
         const isEdit = !!this.editingHourId;
-        const request$ = isEdit
-            ? this.eventService.editHour({ ...payload, _id: this.editingHourId } as any)
-            : this.eventService.addNewHour(payload);
+        const request$ = isEdit ? this.eventService.editHour({ ...payload, _id: this.editingHourId } as any) : this.eventService.addNewHour(payload);
 
         request$.pipe(takeUntil(this.destroy$)).subscribe({
             next: () => {
@@ -293,7 +277,6 @@ export class EmployeeHoursRecord implements OnDestroy {
         if (!start || !end) return null;
         return new Date(start).getTime() > new Date(end).getTime() ? { startAfterEnd: true } : null;
     };
-
 
     private hasOverlap(ev: IEmployeeEvent, start: Date | string, end: Date | string): boolean {
         const newStart = new Date(start).getTime();

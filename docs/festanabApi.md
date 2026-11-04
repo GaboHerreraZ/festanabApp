@@ -1,0 +1,285 @@
+# festanabApi — backend reference for work driven from festanabApp
+
+`../festanabApi` is the Express + TypeScript + MongoDB API this app talks to. It is a
+**separate git repository** at the same level as this one. All changes are now made from
+this repo, so this document is the map: what the contract is, where in the backend a change
+goes, and which cross-repo mismatches already exist.
+
+The backend has its own `CLAUDE.md` with deep detail on the payroll pipeline and its data
+model — read `../festanabApi/CLAUDE.md` before changing backend logic. This file covers what
+matters when you are working from the client side.
+
+## Running both
+
+```bash
+cd ../festanabApi && npm run dev    # nodemon + ts-node, http://localhost:3000/api, debugger on 9229
+cd ../festanabApp && npm start      # http://localhost:4200
+```
+
+`src/environments/environment.ts` points at `http://localhost:3000/api`, so the API must be
+up or every screen loads empty. Node 22.12.0 (`.nvmrc` there). The API needs `.env` /
+`.env.local` with `DATABASE_URL`, `SUPABSE_API_URL`, `SUPABSE_PUBLIC_API_KEY`, `PORT`,
+`SUPABSE_SERVICE_ROLE_KEY` and optionally `SUPABASE_RECEIPTS_BUCKET` (defaults to
+`payment-receipts`) — the Supabase names are misspelled in the code; keep the spelling.
+`SUPABSE_PUBLIC_API_KEY` stays the `auth.getUser` key; `SUPABSE_SERVICE_ROLE_KEY` is used
+**only** by `config/supabase-storage.ts`, to write payment receipts to Storage. That client is
+built **lazily** on purpose: `createClient` throws on an empty key, and the module is loaded
+by the router, so building it at import time would crash the whole API when the variable is
+missing. Without it the API boots normally and only the receipt endpoints fail, with a 500
+naming the missing variable.
+
+Backend checks: no tests, no linter. `npm run build` (strict + `noImplicitAny` +
+`noUnusedParameters`) is the only automated check — run it after backend edits.
+
+## The wire contract
+
+- **Every success response is `{ data: ... }`.** That is why this app reads `data.data`.
+- **Most GETs return 201.** 47 handlers use `res.status(201)` vs 19 using 200 — including
+  plain reads like `get-events`. Harmless for the client, but don't "fix" it without
+  checking every caller.
+- **Error body is `{ error: { message, datails } }`** (`datails` misspelled) from
+  `src/middleware/errorHandler.ts` — but `verifyToken` short-circuits with its *own* shapes:
+  `{ error: "Token no proporcionado o formato incorrecto" }` or `{ message: "Invalid token" }`.
+  So a 401 does not look like any other error.
+- **Those errors arrive at components as `next`, not `error`,** because `AuthInterceptor`
+  returns `of(error)`. Combined with the above, a failed call hands your subscriber an
+  `HttpErrorResponse` whose `.error` is one of three different shapes.
+- Validation failures return 400 inline from the controller; hour overlap returns **409**.
+  `zod` is installed but unused — validation is hand-written.
+- **The only non-trivial request body is the payment-receipt POST**, and it is base64 JSON
+  (`{ fileName, mimeType, data }`), not multipart. `app.ts` raises `express.json` to
+  `limit: "6mb"`, which leaves roughly 3 MB of real file after base64 inflation and Vercel's
+  ~4.5 MB request cap; the API rejects anything over 3 MB decoded. **No multipart parser
+  exists anywhere** — a `FormData` body would arrive as `{}`.
+
+## Auth: which endpoints are public
+
+`verifyToken` (Supabase `auth.getUser(token)` → `req.user`) is applied **per route, not
+globally**. The public ones exist on purpose, to back this app's unguarded pages:
+
+| Public endpoint | Used by this app's unguarded route |
+| --- | --- |
+| `GET event/get-employee-events-by-cc/:cc` | `/employee-hours-record` |
+| `POST event/add-hour` | `/employee-hours-record` |
+| `DELETE event/delete-hour/:id` | `/employee-hours-record` |
+| `GET event/get-customer-quote/:id` | `/customer-quotation/:id` |
+| `GET event/get-employee-billing/:eventId/:employeeId` | `/employee-billing/:eventId/:employeeId` |
+| `POST event/debug-classify-hours` | `/debug/hours-calculator` |
+| `GET event/event-detail/:eventId` | also used by authenticated screens |
+| `POST event/event-detail/update-status` | " |
+| `GET event/get-totals-by-event/:eventId` | " |
+| `GET util/version` | nothing (and it is wired to the modules handler, not a healthcheck) |
+
+**Do not add `verifyToken` to one of these without checking which public page breaks.** The
+API's history has explicit commits "make add-hour endpoint public" / "make delete-hour
+endpoint public".
+
+Everything else requires a Bearer token, which `AuthInterceptor` attaches automatically.
+
+One artefact is readable without touching the API at all: the **payment-receipt file** lives
+in a public Supabase Storage bucket (`payment-receipts`), so its URL works with no session
+and never expires. That is deliberate — `/employee-billing/...` is unguarded and its link is
+pasted into WhatsApp and opened weeks later, so a signed URL would rot. Writing the file
+still requires a token.
+
+## Endpoint map (this app's services → API routes)
+
+### `EventsService` (`PATH = 'event'`)
+
+| Method | Route | Auth |
+| --- | --- | --- |
+| `getAllEvents` | `GET get-events?status&search` | token |
+| `getEvent` | `GET get-event-by-id/:id` | token |
+| `addEditEvents` | `POST add-edit-event` | token |
+| `getEventById` | `GET event-detail/:eventId` | **public, writes** |
+| `updateEventStatusById` | `POST event-detail/update-status` | **public** |
+| `saveSection` | `POST event-detail/:eventId/section` | token |
+| `saveItemSection` | `POST event-detail/:eventId/section/:sectionId/item` | token |
+| `deleteItem` | `DELETE event-detail/:eventId/section/:sectionId/item/:itemId` | token |
+| `editSectionDescription` | `POST edit-section` | token |
+| `updateAiuSection` | `POST update-aiu-section` | token |
+| `deleteSection` | `DELETE delete-section/:eventId/:sectionId` | token |
+| `getBills` / `addEditBill` / `deleteBill` | `GET get-bills/:eventId`, `POST add-edit-bill`, `DELETE delete-bill/:id` | token |
+| `getHoursByEventId` | `GET get-hours-by-event-id/:eventId` | token |
+| `addNewHour` | `POST add-hour` | **public** |
+| `editHour` | `POST edit-hour` | token |
+| `deleteHour` | `DELETE delete-hour/:id` | **public** |
+| `setHourApproval` | `PATCH set-hour-approval/:id` | token |
+| `getEmployeeEventsByCc` | `GET get-employee-events-by-cc/:cc` | **public** |
+| `debugClassifyHours` | `POST debug-classify-hours` | **public** |
+| `getTotalsByEventId` | `GET get-totals-by-event/:eventId` | **public** |
+| `getEventEmployees` / `addEventEmployee` / `deleteEventEmployee` | `GET get-event-employees/:eventId`, `POST add-event-employee`, `DELETE delete-event-employee/:id` | token |
+| `getEmployeeServiceByEventId` / `addEmployeeService` / `editEmployeeService` / `deleteEmployeeService` | `.../get-employee-services-by-event-id/:eventId`, `add-employee-service`, `edit-employee-service`, `delete-employee-service/:id` | token |
+| `newCustomerQuote` / `getAllCustomerQuotes` / `deleteCustomerQuote` | `POST customer-quote/`, `GET customer-quotes/:eventId`, `DELETE delete-customer-quote/:id` | token |
+| `getCustomerQuote` | `GET get-customer-quote/:id` | **public** |
+| `setEventBilling` | `GET event-billing/:id` | token, **writes** |
+| `getEventBilling` | `GET get-event-billing/:id` | token; joins `paymentReceipt` |
+| `getEmployeeBilling` | `GET get-employee-billing/:eventId/:employeeId` | **public**; joins `paymentReceipt` |
+| `uploadPaymentReceipt` | `POST payment-receipt/:eventId/:employeeId` | token; base64 JSON body |
+| `deletePaymentReceipt` | `DELETE payment-receipt/:eventId/:employeeId` | token; **204**, no envelope |
+| `cloneEvent` | `GET clone-event/:eventId` | token, **writes** |
+| `deleteEventById` | `DELETE delete-event/:id` | token, **incomplete cascade** |
+
+### Other services
+
+| Service | Routes | Notes |
+| --- | --- | --- |
+| `DashboardService` (`event/dashboard`) | `cards`, `monthly-events`, `monthly-utility`, `monthly-hours` | token; the only handlers that return 200 |
+| `InventoryService` (`inventory`) | `get-inventory`, `get-inventory-by-name/:name`, `add-edit-item` | token; **no delete route exists** |
+| `EmployeeService` (`employee`) | `get-employees`, `add-edit-employee`, `delete-employee/:id` | token |
+| `CustomerService` (`customer`) | `get-customers`, `add-edit-customer`, `get-customer-by-name/:name`, `delete-customer/:id` | token |
+| `SettingService` (`util` + `setting`) | `util/module/*`, `util/services/*`, `GET|POST setting/setting` | token; `setting/setting` is a singleton document |
+
+`add-edit-*` POSTs handle both create and update, branching on whether `_id` is present in
+the body — which is why this app's services send `_id: x._id || undefined`.
+
+## GETs with write side effects
+
+Three routes mutate on GET. Don't prefetch or retry them casually:
+
+- `GET event/event-detail/:eventId` — **auto-creates and saves** a seeded `EventDetail` with
+  default Spanish sections ("Logistica", "Administración, Imprevistos y Utilidad") when none
+  exists.
+- `GET event/event-billing/:id` (`setEventBilling`) — deletes the prior `EventBilling`
+  snapshot and rebuilds it. This is what `WorkRecord.settleEvent()` calls. Anything written
+  *into* `event.billing[]` is destroyed here, which is exactly why payment receipts live in
+  their own collection and are joined at read time: they survive a re-settlement.
+- `GET event/clone-event/:eventId` — creates a new event.
+
+## Where a backend change goes
+
+`../festanabApi/src/components/<domain>/`:
+
+- `<domain>.router.ts` — path + per-route `verifyToken`
+- `controller/*.ts` — hand-written validation, orchestration, HTTP shaping (`{ data }`,
+  status code). Never touches models.
+- `service/*.ts` — all Mongoose queries and aggregations. Never touches `req`/`res`.
+- `model/*.ts` — schema + exported `I<Name>` interface.
+
+Controllers and services are `const` arrow functions with one `export { ... }` block at the
+bottom. Every handler is `try { ... } catch (error) { next(error) }`; validation returns
+inline as `res.status(400).json(...); return;` — note `return` on its own line, not
+`return res`, which is what keeps the `void` handler signature valid.
+
+Domains: `event` (the big one — events, detail/sections, bills, hours, employee services,
+event-employees, billing, dashboard), `inventory`, `employee`, `customer`, `setting`, `util`.
+`src/routes.ts` mounts each router under `/api/<domain>`.
+
+### Adding an endpoint end to end
+
+1. API: model field (if any) → service function → controller → router line (decide
+   `verifyToken` deliberately). A **new `eventId`-keyed collection also needs a line in
+   `deleteEventById`**, and anything backed by Supabase Storage needs its objects removed
+   there too.
+2. `npm run build` in `../festanabApi`.
+3. This app: add the method to the page's `*.service.ts` using the `PATH` prefix; update the
+   interface in `src/app/core/models/`.
+4. Remember the `{ data }` envelope in the subscriber, and that errors come back through
+   `next`.
+5. Commit **both repos separately** (see the `commit` skill).
+
+## Data model, briefly
+
+`Event` is a thin header (customer, owner, description, location, nit, date, time,
+`status: inQuote | approved | pending | completed`). Everything else hangs off `eventId`:
+
+- **`EventDetail`** — one doc per event, embedded `section[] → items[]`; each section is
+  `type: 'admin' | 'client'`, each item has `rentalPrice` vs `costPrice` and
+  `owner: 'Propio' | 'Tercero'`. Item edits use positional/`arrayFilters` updates.
+- **`Hour`**, **`EmployeeService`**, **`Bill`** — per-event cost rows.
+- **`EventEmployee`** — assignment join table. Deleting an assignment also deletes that
+  employee's `Hour` records for the event.
+- **`CustomerQuote`** — immutable snapshot of totals + the whole `EventDetail`, with
+  `utility = totalRentalPrice - totalHourCost - totalBillValue`.
+- **`EventBilling`** — immutable settlement snapshot, rebuilt by `setEventBilling` from a
+  `$unionWith` aggregation that merges employees with hours and employees with only services.
+- **`PaymentReceipt`** — one doc per `(eventId, employeeId)` (unique compound index) holding
+  the Supabase Storage metadata of the transfer receipt: `url`, `path`, `fileName`,
+  `mimeType`, `size`, `uploadedAt`. Deliberately **outside** the `EventBilling` snapshot;
+  both billing reads attach it **in JavaScript** (`attachPaymentReceipts` in
+  `event-billing.service.ts`) rather than with a `$lookup`, so an employee with no receipt
+  simply has no `paymentReceipt` key. Two consequences worth knowing: `getEventBillingById`
+  must use `.lean()`, because on a Mongoose document the schema does not know
+  `paymentReceipt` and would drop it on serialize; and each billing read costs one extra
+  query. That trade was taken on purpose — a `$lookup` version shipped with `$$b` written as
+  `$b`, which MongoDB reads as a non-existent field path, so every billing entry silently
+  came back as `{}` and `tsc` could not catch it.
+
+`get-totals-by-event` is the live (non-snapshot) rollup: rental/cost from `EventDetail`
+items, `value` from `Bill`, `total` from `Hour`.
+
+## Hours and payroll: do not reimplement client-side
+
+An `Hour` stores both the hour count and the money for every Colombian labour category
+(ordinary/overtime × day/night × Sunday-or-holiday). The computation lives entirely in the
+API and runs on both `add-hour` and `edit-hour`:
+
+1. `checkOverlap` → **409** if the range overlaps another record for the same
+   `(eventId, employeeId)`; only records with a non-null `endTime` count.
+2. `getSetting()` — singleton `Setting`, created with defaults if missing; fields are
+   percentage surcharges (`25` = +25%).
+3. `buildWorkParams` — percentages become multipliers. Shift shape is hard-coded:
+   `maxDailyHours: 7`, day shift 06:00–19:00, `workingDays: [0..6]`.
+4. `classifyWorkedHoursV2` — walks the interval in **15-minute ticks** resolved in
+   `America/Bogota`. This is why `startTime`/`endTime` must be sent as real timestamps, and
+   why overnight and multi-day shifts classify correctly. Ordinary hours are consumed across
+   the whole range, so everything past hour 7 is overtime regardless of calendar day.
+5. `getHolidaysInRange` — fetches Colombian holidays from the public `date.nager.at` API,
+   cached per year in memory. Hour creation therefore makes an outbound HTTP call (cold on
+   Vercel).
+6. `buildRates` — each bucket is `hourPrice × multiplier`, **rounded to the nearest 1000** COP.
+7. The controller then recomputes `auxiliaryTrasport` as
+   `settings.auxiliaryTrasport × (distinct Bogota days covered)` and rebuilds `total`.
+
+`POST event/debug-classify-hours` runs steps 2–7 without persisting — that is exactly what
+`/debug/hours-calculator` is for. Use it to verify any change to classification.
+
+Editing an hour clears approval (`approved`, `approvedBy`, `approvedAt`, `observations`);
+`PATCH set-hour-approval/:id` sets it from `req.user.id`, which is why that route needs a
+token.
+
+When changing behaviour, edit the `-v2` utils. `classify-worked-hours.util.ts` (v1, no
+timezone), `check-if-day-holiday.util.ts`, `get-hour-number.util.ts` and
+`format-date.util.ts` are dead code kept in the tree.
+
+## Known cross-repo mismatches
+
+These are real, and they explain behaviour you will hit in this app:
+
+- **`editHour` is token-protected but the public `/employee-hours-record` page calls it.**
+  `employee-hours-record.ts:236` sends `editHour` when `editingHourId` is set, so an
+  employee editing an existing entry hits `verifyToken` with no session and gets a 401 —
+  which the interceptor delivers as a `next` value, so the UI does not report it properly.
+  Adding is fine (`add-hour` is public); deleting is fine (`delete-hour` is public). Fixing
+  this means either making `edit-hour` public (consistent with the other two) or removing
+  edit from that page.
+- **Inventory has no delete endpoint.** `inventory.router.ts` exposes only
+  `get-inventory`, `get-inventory-by-name/:name` and `add-edit-item` — so
+  `Inventory.deleteProduct` showing a success toast without calling the API is a stub
+  waiting on a backend route, not a client bug alone.
+- **The dashboard sends `month` to endpoints that ignore it.** `DashboardService` passes
+  `{ year, month }` to all four calls, but `dashboard.controller.ts` only reads `month` for
+  `cards` — `monthly-events`, `monthly-utility` and `monthly-hours` use `parseYear` only.
+- **`cc` is a `Number` on `Employee` but a `String` on `Hour` and `EmployeeService`.**
+  `getEmployeeEventsByCc` coerces with `Number(cc)` before matching employees. This app's
+  `IEmployee.cc` is `number` while `IHour.cc` is `string`, mirroring the split.
+- **`auxiliaryTrasport`** is misspelled identically on both sides — it is the wire name.
+  Same for `datails` in the error body.
+- **Cascading deletes are manual and incomplete.** `deleteEventById` deletes the event,
+  hours, detail, customer quotes, employee services and payment receipts (the docs plus their
+  Storage objects, best effort) — sequentially, no transaction. `EventBilling` and
+  `EventEmployee` are still left behind. Any new `eventId`-keyed collection has to be added
+  to that controller by hand.
+- **The receipts bucket is public and its URLs are permanent.** A leaked receipt URL stays
+  readable by whoever holds it — the same exposure as the comprobante link itself, and the
+  path is not guessable. Deleting or replacing a receipt removes the object, so any URL
+  already shared for it stops working.
+- **Aggregations hard-code collection names** (`"events"`, `"hours"`, `"employeeservices"`,
+  `"eventemployees"`), so renaming a Mongoose model silently breaks dashboard and billing
+  queries.
+- **Duplicate `"Setting"` model name.** `components/setting/model/setting.model.ts` (active,
+  payroll) and `components/util/model/setting.model.ts` (vestigial, `{ module }`) both
+  register `mongoose.model("Setting", ...)`; importing both throws `OverwriteModelError`.
+- **Language split.** Domain vocabulary, comments and client-facing messages are Spanish;
+  identifiers are English with Spanish abbreviations (`hrsExtDomNoc`). Follow the
+  surrounding file on both sides.

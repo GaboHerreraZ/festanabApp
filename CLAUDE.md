@@ -1,0 +1,178 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+```bash
+npm start          # ng serve -> http://localhost:4200 (development configuration)
+npm run build      # defaults to the PRODUCTION configuration (see env swap below)
+npm run watch      # rebuild on change using the development configuration
+npm run format     # Prettier over **/*.{js,mjs,ts,mts,d.ts,html}
+npm test           # ng test (Karma + Jasmine)
+```
+
+- **The dev server alone is not enough.** `src/environments/environment.ts` points `festanabApi` at
+  `http://localhost:3000/api`, which is the sibling repo `../festanabApi` (separate git repo, run
+  `npm run dev` there). Without it every screen loads empty. See **Backend** below.
+- Committing is covered by the `commit` skill (`.claude/skills/commit/SKILL.md`) — it encodes this
+  repo's message convention and the two-repo rule.
+- **There are no tests.** Zero `.spec.ts` files exist, so `npm test` starts Karma against an empty
+  suite. If you add one, run just that file with `ng test --include='**/my-thing.spec.ts'`.
+- **Lint is not runnable.** `eslint.config.js` is a flat-config filename holding legacy eslintrc-shaped
+  config, and `@angular-eslint`/`@typescript-eslint` are not in `devDependencies`. Use
+  `npm run format` plus `npm run build` (strict TS + `strictTemplates`) as the pre-commit check.
+- Prettier is the formatting authority: 4 spaces, single quotes, `printWidth: 250`, no trailing commas.
+  The wide print width is why most files have very long single-line imports and template attribute lists.
+
+## Backend: ../festanabApi
+
+This app is the client for `../festanabApi` — an Express + TypeScript + MongoDB API in a **separate
+git repository** at the same directory level. There is no monorepo and no submodule. All work now
+happens from this repo, including backend changes, so:
+
+- **`docs/festanabApi.md` is the canonical backend reference. Read it before touching anything that
+  calls the API, and update it in the same commit whenever you add, move or re-auth a route, change a
+  response shape, or add a collection.** It holds the wire contract, the full endpoint map (this app's
+  service methods → routes, with per-route auth), the GETs that have write side effects, where in the
+  backend a change goes, and the cross-repo mismatches that already exist.
+- `../festanabApi/CLAUDE.md` is deeper but narrower — go there only for the payroll pipeline and
+  data-model internals.
+- A feature spanning both sides needs **two commits, one per repo**. Backend check is
+  `npm run build` in `../festanabApi` (strict TS; no tests, no linter there either).
+
+The three contract facts that shape most client code: every response is wrapped as `{ data: ... }`;
+most GETs return 201; and `verifyToken` is applied **per route**, with a deliberate set of public
+endpoints backing this app's unguarded pages (`/employee-hours-record`, `/customer-quotation/:id`,
+`/employee-billing/...`, `/debug/hours-calculator`). Never add auth to one of those routes without
+checking which page breaks.
+
+## Architecture
+
+Angular 20 standalone app (no NgModules anywhere) using PrimeNG 19 + Tailwind 3, descended from the
+PrimeNG "Sakai" template. Deployed to Vercel as an SPA (`vercel.json` rewrites everything to
+`index.html`).
+
+**Non-standard bootstrap layout:** `app.config.ts`, `app.routes.ts`, `app.ts` and `mypreset.ts` live in
+`src/`, *not* `src/app/`. Everything else is under `src/app/`.
+
+### Locale
+
+`LOCALE_ID` is hard-wired to `'es'` and `localeEs` is registered in `app.config.ts`. All UI copy, toast
+messages and confirm dialogs are Spanish — match that when adding anything user-facing.
+
+### Routing: two shells
+
+`src/app.routes.ts` splits the app in two:
+
+- **Authenticated area** — path `''` renders `AppLayout` behind `AuthGuard`; `/pages/*` lazy-loads
+  `src/app/pages/pages.routes.ts`. Adding a screen here means registering it in `pages.routes.ts`
+  *and* in the hardcoded sidebar model in `src/app/layout/component/app.menu.ts`.
+- **Public, unguarded routes** at the top level — `customer-quotation/:id`, `employee-hours-record`,
+  `employee-billing/:eventId/:employeeId`, `debug`, `landing`, `auth/*`. These are links handed to
+  customers/employees, so they must not depend on `AppLayout` or a session.
+
+`/pages/event-detail/:id` is the central screen; its tabs (`quote`, `bills`, `work-record`,
+`customer-quote`) are real child routes. `work-record` then renders *its* four tabs
+(staff / hours / employee-services / settlement) as child **components**, not routes. Tab lists are
+plain `tabs` arrays on the component class.
+
+### Data access
+
+Each page owns a sibling `*.service.ts` that injects `ApiService` (`src/app/core/services/api.ts`) and
+declares a `readonly PATH` prefix. `ApiService` prepends `environment.festanabApi`. Interfaces live in
+`src/app/core/models/`. `EventsService` is the big one — it covers events, sections/items, bills, hours,
+staff, employee services, billing and customer quotes. `docs/festanabApi.md` maps every method here to
+its route and auth requirement.
+
+Two things to know about responses:
+
+- **Everything is enveloped.** The API returns `{ data: ... }`, so handlers read `data.data`. The
+  generics on `ApiService` calls (e.g. `get<Product[]>`) describe the payload, not the envelope, which
+  is why subscribers are typed `(data: any)`.
+- **HTTP errors arrive as `next`, not `error`.** `AuthInterceptor` catches failures and returns
+  `of(error)`, so an `HttpErrorResponse` is emitted as a success value and `ApiService`'s own
+  `catchError` never sees it. The `error:` callbacks scattered through components are effectively dead
+  code for server errors. Inspect the emitted value if you need real error handling.
+
+### Auth
+
+Supabase JS (`core/lib/supabase.client.ts`) owns the session; `AuthService` mirrors the access token
+into a signal and subscribes to `onAuthStateChange`. `AuthInterceptor` awaits `authService.sessionReady`
+before every request and attaches `Authorization: Bearer <token>`. The app never queries Supabase
+tables — Supabase is only the identity provider, and the API validates the token.
+
+### Loading spinner
+
+`LoadingService` is a reference counter driven by `AuthInterceptor`; `<app-loading />` in `app.ts`
+renders the global overlay. Pass `skipLoading = true` as the third argument to `ApiService.get` (it sets
+the `SKIP_LOADING` `HttpContextToken`) for background requests that shouldn't flash the overlay —
+`DashboardService` does this for all four of its calls.
+
+### Shared table
+
+Most list screens render `<app-table>` (`src/app/shared/components/table/table.ts`, class `Table`)
+configured by a single `TableSettings` object (`core/models/table-setting.ts`): `columns`, `header`
+(with per-column `pipe: 'price' | 'date' | 'time'` and `type`), `actions` (icon + callback + optional
+`hide` predicate), `globalFiltes` (sic — the typo is the API) and optional `footerValues` totals. Prefer
+it for new list screens. `inventory` is the one holdout using a raw `p-table`.
+
+### Cross-component refresh patterns
+
+Three coexisting idioms, all present in `pages/events`:
+
+- Shared signals on `EventsService` (`eventId$`, `eventStatus$`, `isEventCompleted$`). Children force a
+  parent reload with `eventId$.set('')` then `eventId$.set(id)` to retrigger the `effect` in
+  `EventDetail`.
+- `refresh$ = new BehaviorSubject<void>(undefined)` piped through `switchMap` into the fetch, with
+  `toSignal`/`toObservable` bridging inputs.
+- `@ViewChild` across sibling tabs — `WorkRecord` calls `this.eventBillingRef.refresh$.next()` after
+  settling an event.
+
+Components consistently use `inject()`, signals for state, and `takeUntil(this.destroy$)` with an
+`OnDestroy` teardown.
+
+### Naming conventions
+
+No `.component.ts`/`.component.html` suffixes and no class suffixes: `inventory.ts` exports `Inventory`,
+`table.ts` exports `Table`. Page-level services keep `.service.ts` (`inventory.service.ts` →
+`InventoryService`) while core services drop it (`core/services/api.ts` → `ApiService`). Selectors are
+`app-*`. Model interfaces are inconsistently prefixed (`IHour`, `IEmployee` vs. `Event`, `Product`,
+`Setting`) — follow whatever the neighbouring model does.
+
+### Theming
+
+`src/mypreset.ts` defines the `Noir` preset (zinc-based, built on PrimeNG Aura), wired in
+`app.config.ts` with `darkModeSelector: '.app-dark'` — matched by
+`darkMode: ['selector', '[class="app-dark"]']` in `tailwind.config.js`. `LayoutService` holds menu/theme
+state as signals and persists via `effect`. Global styles chain through `src/styles.scss` →
+`tailwind.css` + `assets/layout/layout.scss`.
+
+## Domain notes
+
+The app bills event staff under Colombian labour rules. `IHour` (`core/models/hour.ts`) enumerates every
+surcharge bucket — ordinary / overtime × daytime / nighttime × Sunday-holiday, plus transport allowance —
+and `Setting` (`core/models/setting.ts`) holds the configurable surcharge rates, edited under
+`/pages/settings`. **The hour classification math lives in the API**, exposed via
+`event/debug-classify-hours`; the `/debug/hours-calculator` page is just a UI over that endpoint. Don't
+reimplement the calculation client-side.
+
+Event status values are `inQuote` → `approved` → `pending` → `completed` (labels in `event-detail.ts`).
+`completed` locks a lot of editing — check `isEventCompleted$` / `totalEvent.status === 'completed'`
+before adding mutating UI.
+
+## Known rough edges
+
+- `src/environments/environment.prod.ts` has `production: false`, and both env files commit a Supabase
+  key whose JWT payload is `"role": "service_role"` — a privileged key shipped to the browser. Treat
+  rotating it to the anon key as outstanding work; don't propagate it further.
+- `shared/utils/export-event.ts`: the first ~100 lines (an `xlsx`-based implementation) are commented
+  out; the live export is `exportToExcel` using `exceljs` + `file-saver`. `xlsx` remains an unused
+  dependency.
+- `Inventory.deleteProduct` shows a success toast but never calls the API — and the backend has no
+  inventory delete route either, so finishing it is a two-repo change.
+- `/employee-hours-record` is unguarded but calls the token-protected `edit-hour` when editing an
+  existing entry (`employee-hours-record.ts:236`), so employee edits 401. See the mismatch list in
+  `docs/festanabApi.md`.
+- The `eslint.config.js` rules describe intent, not reality (e.g. a `p` selector prefix that no component
+  uses); the file is Sakai-template residue.

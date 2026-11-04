@@ -5,7 +5,7 @@ import { Item } from '../../core/models/event-detail.model';
 import { Bill } from '../../core/models/bill';
 import { IHour } from '../../core/models/hour';
 import { CustomerQuote } from '../../core/models/customer-quote';
-import { Observable } from 'rxjs';
+import { from, Observable, switchMap } from 'rxjs';
 import { IEmployeeService } from '../../core/models/employee-service';
 
 @Injectable({
@@ -189,5 +189,22 @@ export class EventsService {
 
     getEmployeeBilling(eventId: string, employeeId: string) {
         return this.apiService.get(`${this.PATH}/get-employee-billing/${eventId}/${employeeId}`);
+    }
+
+    uploadPaymentReceipt(eventId: string, employeeId: string, file: File) {
+        return from(this.fileToBase64(file)).pipe(switchMap((data) => this.apiService.post(`${this.PATH}/payment-receipt/${eventId}/${employeeId}`, { fileName: file.name, mimeType: file.type, data })));
+    }
+
+    deletePaymentReceipt(eventId: string, employeeId: string) {
+        return this.apiService.delete(`${this.PATH}/payment-receipt/${eventId}/${employeeId}`);
+    }
+
+    private fileToBase64(file: File): Promise<string> {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve((reader.result as string).split(',')[1] ?? '');
+            reader.onerror = () => reject(reader.error);
+            reader.readAsDataURL(file);
+        });
     }
 }

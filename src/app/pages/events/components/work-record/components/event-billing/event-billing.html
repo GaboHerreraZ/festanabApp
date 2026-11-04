@@ -16,6 +16,14 @@
                 <span class="font-bold whitespace-nowrap">{{ tab.employee }}</span>
 
                 <div class="flex mr-4">
+                    <p-button
+                        icon="pi pi-paperclip"
+                        (click)="openReceiptDialog(tab); $event.stopPropagation()"
+                        class="mr-2"
+                        [severity]="tab.paymentReceipt ? 'info' : 'secondary'"
+                        [pTooltip]="tab.paymentReceipt ? 'Comprobante Adjunto - Reemplazar' : 'Adjuntar Comprobante de Pago'"
+                        tooltipPosition="top"
+                    />
                     <p-button icon="pi pi-eye" (click)="seeBilling(tab); $event.stopPropagation()" class="mr-2" pTooltip="Ver Liquidación" tooltipPosition="top" severity="secondary" />
                     <p-button icon="pi pi-share-alt" (click)="copyBillingLink(tab); $event.stopPropagation()" severity="success" pTooltip="Copiar Link Liquidación" tooltipPosition="top" />
                 </div>
@@ -63,4 +71,48 @@
     </p-accordion-panel>
     }
 </p-accordion>
+
+<p-dialog [(visible)]="receiptDialog" [style]="{ width: '90vw', maxWidth: '480px' }" [breakpoints]="{ '640px': '95vw' }" header="Comprobante de Pago" [modal]="true" (onHide)="closeReceiptDialog()">
+    <ng-template #content>
+        <div class="mb-4">
+            <label class="block font-bold text-sm mb-1">Empleado</label>
+            <span class="text-base">{{ selectedEmployee()?.employee }}</span>
+        </div>
+
+        @let currentReceipt = selectedReceipt(); @if (currentReceipt) {
+        <div class="border border-gray-200 rounded-lg p-3 mb-4">
+            <div class="flex items-start gap-3">
+                <i class="pi pi-paperclip mt-1"></i>
+                <div class="flex-1 min-w-0">
+                    <div class="font-semibold text-sm break-all">{{ currentReceipt.fileName }}</div>
+                    <div class="text-xs text-gray-600 mt-1">{{ formatSize(currentReceipt.size) }} · Cargado el {{ currentReceipt.uploadedAt | date: 'longDate' }}</div>
+                </div>
+                <a [href]="currentReceipt.url" target="_blank" rel="noopener" class="text-sm font-semibold underline">Ver</a>
+            </div>
+            <p-button label="Eliminar Comprobante" icon="pi pi-trash" severity="danger" text class="mt-2" (click)="deleteReceipt()" />
+        </div>
+        }
+
+        <input #receiptInput type="file" class="hidden" accept="image/png,image/jpeg,image/webp,application/pdf" (change)="onFileSelected($event)" />
+        <p-button label="Seleccionar Archivo" icon="pi pi-paperclip" severity="secondary" (click)="receiptInput.click()" />
+
+        @let picked = selectedFile(); @if (picked) {
+        <div class="flex items-center gap-2 mt-3 text-sm">
+            <i class="pi pi-check text-green-700"></i>
+            <span class="font-semibold break-all">{{ picked.name }}</span>
+            <span class="text-gray-600">{{ formatSize(picked.size) }}</span>
+        </div>
+        }
+
+        <div class="text-xs text-gray-600 mt-3">JPG, PNG, WEBP o PDF. Máximo 3 MB.</div>
+    </ng-template>
+
+    <ng-template #footer>
+        <p-button label="Cancelar" icon="pi pi-times" text (click)="receiptDialog = false" />
+        <p-button label="Guardar" icon="pi pi-check" [disabled]="!selectedFile()" (click)="saveReceipt()" />
+    </ng-template>
+</p-dialog>
+
 <p-toast />
+
+<p-confirmdialog [style]="{ width: '450px' }" />

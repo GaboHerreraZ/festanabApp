@@ -1,6 +1,6 @@
 <div class="w-full flex justify-center mt-10 px-4">
     <div class="w-full max-w-4xl space-y-8">
-        @let billingEmployeeData = billingEmploye();
+        @let billingEmployeeData = billingEmploye(); @let receipt = billingEmployeeData.paymentReceipt;
 
         <!-- CARD PRINCIPAL -->
         <div class="card flex flex-col md:flex-row items-center md:items-start justify-between w-full gap-6 md:gap-12 p-6 bg-white rounded-xl shadow-md">
@@ -57,6 +57,42 @@
         <div class="card mt-8 p-6 text-center bg-white rounded-xl shadow-md">
             <h2 class="text-2xl mb-2">Total a Pagar</h2>
             <label class="font-bold text-4xl"> {{ billingEmployeeData.grandTotal | currency: 'COP':'symbol':'1.0-0' }} </label>
+        </div>
+
+        <!-- COMPROBANTE DE TRANSFERENCIA -->
+        <div class="card bg-white rounded-xl shadow-md p-6">
+            <div class="flex items-center gap-2 mb-4">
+                <i class="pi pi-paperclip text-lg"></i>
+                <h2 class="text-xl font-bold">Comprobante de Transferencia</h2>
+            </div>
+
+            @if (receipt) { @if (isImageReceipt(receipt)) {
+            <p-image [src]="receipt.url" [alt]="receipt.fileName" width="320" [preview]="true" />
+            } @else {
+            <div class="flex items-center gap-3 border border-gray-200 rounded-lg p-4">
+                <i class="pi pi-file-pdf text-3xl text-red-700"></i>
+                <span class="font-semibold break-all">{{ receipt.fileName }}</span>
+            </div>
+            }
+
+            <div class="text-sm text-gray-600 mt-3">Cargado el {{ receipt.uploadedAt | date: 'd \'de\' MMMM \'de\' y, h:mm a':'es' }}</div>
+
+            <div class="flex flex-wrap gap-3 mt-4">
+                <a [href]="receipt.url" target="_blank" rel="noopener" class="inline-flex items-center gap-2 bg-black text-white no-underline rounded-lg px-4 py-3 text-sm font-semibold">
+                    <i class="pi pi-external-link"></i>
+                    Ver comprobante
+                </a>
+                <a [href]="downloadUrl(receipt)" class="inline-flex items-center gap-2 border border-gray-300 text-gray-900 no-underline rounded-lg px-4 py-3 text-sm font-semibold">
+                    <i class="pi pi-download"></i>
+                    Descargar
+                </a>
+            </div>
+            } @else {
+            <div class="flex flex-col items-center gap-2 border border-dashed border-gray-300 rounded-lg p-6">
+                <i class="pi pi-clock text-2xl text-gray-500"></i>
+                <span class="text-gray-600 text-center">Comprobante de transferencia pendiente de cargue.</span>
+            </div>
+            }
         </div>
 
         <!-- FIRMA -->

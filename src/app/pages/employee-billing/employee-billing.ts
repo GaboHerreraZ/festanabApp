@@ -9,7 +9,6 @@ import { PanelModule } from 'primeng/panel';
 import { TableSettings } from '../../core/models/table-setting';
 import { Table } from '../../shared/components/table/table';
 import { ToastModule } from 'primeng/toast';
-import { MessageService } from 'primeng/api';
 
 @Component({
     selector: 'app-employee-billing',
@@ -278,7 +277,6 @@ export class EmployeeBilling {
                                   ...billing[0]
                               };
 
-                              console.log('employeBilling', employeBilling);
                               return employeBilling;
                           })
                       )
@@ -286,6 +284,15 @@ export class EmployeeBilling {
         ),
         { initialValue: { employeeId: '', eventId: '' } }
     );
+
+    isImageReceipt(receipt: any) {
+        return typeof receipt?.mimeType === 'string' && receipt.mimeType.startsWith('image/');
+    }
+
+    // El atributo download se ignora cross-origin; Supabase respeta ?download=.
+    downloadUrl(receipt: any) {
+        return `${receipt.url}?download=${encodeURIComponent(receipt.fileName)}`;
+    }
 
     ngOnDestroy(): void {
         this.destroy$.next();

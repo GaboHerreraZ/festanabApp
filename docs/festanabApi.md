@@ -280,6 +280,25 @@ The cross-event lookup queries by **overlap** (`startTime < to AND (endTime > fr
 = null)`), not by `startTime` falling inside the day window, so a shift that starts the
 previous evening still claims its day. It runs without an index on `Hour`.
 
+**`npm run normalize-aux`** (`src/commands/normalize-transport-allowance.ts`) strips the
+embedded allowance out of `Hour.total` for events whose status is **not** `completed`, so an
+in-flight event reads as one era. Dry run by default; `-- --apply` writes and drops a JSON
+backup of every changed `(total, auxiliaryTrasport)` in the cwd.
+
+Two traps it encodes:
+
+- The "already closed" signal is `event.status === 'completed'`, **not** whether an
+  `EventBilling` snapshot exists. `setEventBilling` rebuilds the snapshot on every press of
+  Liquidar, so an `approved` event can have one.
+- Subtracting the stored allowance from the stored total is total-neutral for an employee
+  whose days all sit in one event, because the roll-up adds the same amount back as a per-day
+  line. The only figures that move are the ones the old per-record rule double-paid.
+
+It was run once (2026-11-25) over 87 records in 6 open events; 1046 records in `completed`
+events keep their embedded allowance, which is why the UI still surfaces
+`legacyTransportDays`. **A snapshot taken before a normalization is stale** — re-press
+Liquidar on the affected events.
+
 Editing an hour clears approval (`approved`, `approvedBy`, `approvedAt`, `observations`);
 `PATCH set-hour-approval/:id` sets it from `req.user.id`, which is why that route needs a
 token.

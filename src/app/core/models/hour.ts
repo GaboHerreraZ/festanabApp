@@ -23,11 +23,13 @@ export interface IHour {
     valDomNoc: number; // Valor horas nocturnas dominicales
     hrsExtDomNoc: number; // Horas extras nocturnas dominicales
     valExtDomNoc: number; // Valor horas extras nocturnas dominicales
+    // El auxilio de transporte se paga una vez por empleado por día, así que ya no
+    // se calcula por registro: queda en 0 en los nuevos y conserva su valor en los
+    // anteriores al cambio. Lo que se paga sale en la liquidación, por empleado.
     auxiliaryTrasport: number;
-    total: number; // Total de horas
+    total: number; // Total de horas trabajadas, sin auxilio
 
     employeeId: string; // ID del empleado
-    hasHour?: boolean;
     approved?: boolean;
     approvedAt?: string | Date | null;
 }

@@ -224,15 +224,61 @@ API and runs on both `add-hour` and `edit-hour`:
    `America/Bogota`. This is why `startTime`/`endTime` must be sent as real timestamps, and
    why overnight and multi-day shifts classify correctly. Ordinary hours are consumed across
    the whole range, so everything past hour 7 is overtime regardless of calendar day.
+   Its tick loop adds a **full 0.25 h per tick** while `cursor < endMs`, so a shift is always
+   rounded **up** to the next quarter hour from the start instant. `collectDateStringsBogota`
+   in the same file enumerates calendar days (end-exclusive, matching the classifier) and
+   `bogotaDayString` is the exported "Bogota `YYYY-MM-DD` of this instant" helper.
 5. `getHolidaysInRange` — fetches Colombian holidays from the public `date.nager.at` API,
    cached per year in memory. Hour creation therefore makes an outbound HTTP call (cold on
    Vercel).
 6. `buildRates` — each bucket is `hourPrice × multiplier`, **rounded to the nearest 1000** COP.
-7. The controller then recomputes `auxiliaryTrasport` as
-   `settings.auxiliaryTrasport × (distinct Bogota days covered)` and rebuilds `total`.
+   It prices worked hours only; `total` is the rounded wage and `auxiliaryTrasport` is forced
+   to `0`. It takes no `settings` argument.
 
-`POST event/debug-classify-hours` runs steps 2–7 without persisting — that is exactly what
-`/debug/hours-calculator` is for. Use it to verify any change to classification.
+`POST event/debug-classify-hours` runs steps 2–6 without persisting — that is exactly what
+`/debug/hours-calculator` is for. Use it to verify any change to classification. It also
+returns `coveredDays` (the Bogota day keys) and an `auxiliaryTrasport` that is **isolated**:
+with no employee in the request the one-per-day rule cannot be applied, so it reports what
+that range alone would be worth.
+
+### The transport allowance is not part of an `Hour`
+
+`auxiliaryTrasport` is owed **once per employee per Bogota calendar day, across events** — it
+belongs to a `(employee, day)` pair, not to an hour record. It used to be stored on every
+record and added into that record's `total`, which paid it once per *record*: an employee who
+clocked in twice in one day was paid twice.
+
+It now lives outside the record, in `src/util/transport-allowance.util.ts` (pure, no Mongo):
+
+- `coveredBogotaDays(record)` — the days a record touches. An open record covers its start day.
+- `resolveDayOwnership(records)` — when an employee works two events the same day, the day
+  belongs to the event holding their **earliest record** that day, ties broken by `_id`.
+  Deliberately independent of settlement order, so re-settling cannot move money between
+  events.
+- `computeEmployeeAllowance(...)` → `{ transportDays, transportAllowance, legacyDays }`.
+
+**The rule is per day, not a subtraction:** if any record on an owned day already carries an
+embedded `auxiliaryTrasport > 0`, that day pays nothing more and is counted in `legacyDays`.
+That is the implicit "pre-change record" marker, and it is what keeps every already-settled
+event's totals byte-identical even if the allowance amount has changed since. Records written
+before the change were **not** recomputed.
+
+Where it surfaces:
+
+- `getEmployeeWithRecords` (`hour.service.ts`) attaches `transportDays`, `transportAllowance`
+  and `legacyTransportDays` per employee and adds the allowance into `grandTotal`.
+  `totalHours` stays worked-hours-only. Done in JS after the aggregation, not in the pipeline:
+  the rule needs every event the employee worked those days.
+- `getEventTransportAllowance(eventId)` (`hour.service.ts`) is the event-wide total.
+- `getTotalsByEvent` folds it into `totalHourCost` and also exposes
+  `totalTransportAllowance`. Folding it in is what keeps `utility` on the event detail screen
+  from jumping.
+- `EventBilling`'s `EmployeeBillingSchema` persists the three fields. No migration needed —
+  `setEventBilling` destroys and rebuilds the snapshot on every call.
+
+The cross-event lookup queries by **overlap** (`startTime < to AND (endTime > from OR endTime
+= null)`), not by `startTime` falling inside the day window, so a shift that starts the
+previous evening still claims its day. It runs without an index on `Hour`.
 
 Editing an hour clears approval (`approved`, `approvedBy`, `approvedAt`, `observations`);
 `PATCH set-hour-approval/:id` sets it from `req.user.id`, which is why that route needs a

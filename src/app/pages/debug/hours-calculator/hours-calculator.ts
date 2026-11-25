@@ -103,7 +103,9 @@ export class HoursCalculator implements OnDestroy {
             { label: 'Valor Horas Nocturnas Dominicales', value: data.valDomNoc ?? 0, type: 'currency' },
             { label: 'Horas Extras Nocturnas Dominicales', value: data.hrsExtDomNoc ?? 0, type: 'number' },
             { label: 'Valor Horas Extras Nocturnas Dominicales', value: data.valExtDomNoc ?? 0, type: 'currency' },
-            { label: 'Auxilio Transporte', value: data.auxiliaryTrasport ?? 0, type: 'currency' }
+            { label: 'Días Cubiertos (Bogotá)', value: data.coveredDays?.length ?? 0, type: 'number' },
+            // Aislado: sin empleado no se puede aplicar la regla de un auxilio por día.
+            { label: 'Auxilio Transporte (aislado)', value: data.auxiliaryTrasport ?? 0, type: 'currency' }
         ];
 
         this.result.set(rows);

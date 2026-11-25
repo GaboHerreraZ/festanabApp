@@ -53,6 +53,17 @@
         </p-panel>
         }
 
+        <!-- AUXILIO DE TRANSPORTE -->
+        @if (billingEmployeeData.transportDays > 0) {
+        <div class="card mt-8 p-6 bg-white rounded-xl shadow-md flex flex-wrap items-center justify-between gap-2">
+            <div>
+                <h2 class="text-xl font-bold">Auxilio de Transporte</h2>
+                <span class="text-sm text-surface-500">{{ billingEmployeeData.transportDays }} {{ billingEmployeeData.transportDays === 1 ? 'día trabajado' : 'días trabajados' }}</span>
+            </div>
+            <label class="font-bold text-2xl"> {{ billingEmployeeData.transportAllowance | currency: 'COP':'symbol':'1.0-0' }} </label>
+        </div>
+        }
+
         <!-- TOTAL -->
         <div class="card mt-8 p-6 text-center bg-white rounded-xl shadow-md">
             <h2 class="text-2xl mb-2">Total a Pagar</h2>

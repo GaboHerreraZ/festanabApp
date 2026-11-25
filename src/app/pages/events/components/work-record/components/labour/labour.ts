@@ -247,11 +247,9 @@ export class Labour implements OnDestroy {
             eventId: this.eventId()
         };
 
-        const hasHour = this.employeeHasAuxTransportInDate(res.employeeId, dateOnly, _id);
-
         if (!_id) {
             this.eventService
-                .addNewHour({ ...item, hasHour, auxiliaryTrasport: hasHour ? 0 : res.auxiliaryTrasport })
+                .addNewHour(item)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
                     next: () => {
@@ -275,7 +273,7 @@ export class Labour implements OnDestroy {
         }
 
         this.eventService
-            .editHour({ ...item, _id, hasHour, auxiliaryTrasport: hasHour ? 0 : item.auxiliaryTrasport })
+            .editHour({ ...item, _id })
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: () => {
@@ -338,7 +336,6 @@ export class Labour implements OnDestroy {
                 valDomNoc: [0],
                 hrsExtDomNoc: [0],
                 valExtDomNoc: [0],
-                auxiliaryTrasport: [0],
                 total: [0]
             },
             { validators: this.startBeforeEndValidator }
@@ -356,22 +353,4 @@ export class Labour implements OnDestroy {
 
         return startTime > endTime ? { startAfterEnd: true } : null;
     };
-
-    private employeeHasAuxTransportInDate(employeeId: string, date: string | Date, currentRecordId?: string): boolean {
-        const target = new Date(date);
-
-        const allHours: IHour[] = this.employeesHours().flatMap((e) => e.horas);
-
-        const matches = allHours.filter((h: any) => {
-            if (h.employeeId !== employeeId) return false;
-            if (h._id === currentRecordId) return false;
-
-            const d = new Date(h.date);
-            const sameDay = d.getDate() === target.getDate() && d.getMonth() === target.getMonth() && d.getFullYear() === target.getFullYear();
-
-            return sameDay && h.auxiliaryTrasport !== 0;
-        });
-
-        return matches.length > 0;
-    }
 }

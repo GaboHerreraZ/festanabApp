@@ -47,6 +47,12 @@
                 </div>
 
                 <div class="mt-2">
+                    <label for="price" class="block font-bold">Auxilio de Transporte</label>
+                    <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.transportAllowance" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                    <small class="text-surface-500">{{ tab.transportDays || 0 }} {{ tab.transportDays === 1 ? 'día' : 'días' }}</small>
+                </div>
+
+                <div class="mt-2">
                     <label for="price" class="block font-bold">Total a Pagar</label>
                     <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.grandTotal" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
                 </div>

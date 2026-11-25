@@ -53,7 +53,6 @@ export class EmployeeBilling {
 
             { field: 'hrsExtDomNoc', header: 'Horas Extras Nocturnas Dominicales' },
             { field: 'valExtDomNoc', header: 'Valor Horas Extras Nocturnas Dominicales' },
-            { field: 'auxiliaryTrasport', header: 'Auxilio Transporte' },
             { field: 'total', header: 'Total a Pagar' }
         ],
         globalFiltes: [],
@@ -184,12 +183,6 @@ export class EmployeeBilling {
                 pipe: 'price',
                 id: 'valExtDomNoc',
                 title: 'Valor Horas Extras Nocturnas Dominicales',
-                size: '12rem'
-            },
-            {
-                pipe: 'price',
-                id: 'auxiliaryTrasport',
-                title: 'Auxilio Transporte',
                 size: '12rem'
             },
             {

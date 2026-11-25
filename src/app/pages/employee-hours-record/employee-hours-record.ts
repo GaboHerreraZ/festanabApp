@@ -203,8 +203,6 @@ export class EmployeeHoursRecord implements OnDestroy {
         const dateOnly = new Date(startDate);
         dateOnly.setHours(0, 0, 0, 0);
 
-        const hasHour = this.employeeHasAuxTransportInDate(ev, dateOnly);
-
         const payload: any = {
             eventId: ev.eventId,
             employeeId: ev.employeeId,
@@ -213,8 +211,7 @@ export class EmployeeHoursRecord implements OnDestroy {
             hourPrice: ev.hourPrice ?? 0,
             date: dateOnly,
             startTime: raw.startTime,
-            endTime: raw.endTime,
-            hasHour
+            endTime: raw.endTime
         };
 
         const isEdit = !!this.editingHourId;
@@ -292,15 +289,6 @@ export class EmployeeHoursRecord implements OnDestroy {
             if (!existingStart || !existingEnd) return false;
 
             return newStart < existingEnd && existingStart < newEnd;
-        });
-    }
-
-    private employeeHasAuxTransportInDate(ev: IEmployeeEvent, date: string | Date): boolean {
-        const target = new Date(date);
-        return ev.hours.some((h: any) => {
-            const d = new Date(h.startTime);
-            const sameDay = d.getDate() === target.getDate() && d.getMonth() === target.getMonth() && d.getFullYear() === target.getFullYear();
-            return sameDay && h.auxiliaryTrasport && h.auxiliaryTrasport !== 0;
         });
     }
 }

@@ -44,7 +44,6 @@ export class EmployeeHours {
             { id: 'valDomNoc', value: sum('valDomNoc'), pipe: 'price' },
             { id: 'hrsExtDomNoc', value: sum('hrsExtDomNoc'), pipe: 'number' },
             { id: 'valExtDomNoc', value: sum('valExtDomNoc'), pipe: 'price' },
-            { id: 'auxTotal', value: sum('auxiliaryTrasport'), pipe: 'price' },
             { id: 'total', value: sum('total'), pipe: 'price' },
             { id: 'empty1', value: 0, pipe: 'number' }
         ];
@@ -84,7 +83,6 @@ export class EmployeeHours {
 
             { field: 'hrsExtDomNoc', header: 'Horas Extras Nocturnas Dominicales' },
             { field: 'valExtDomNoc', header: 'Valor Horas Extras Nocturnas Dominicales' },
-            { field: 'auxiliaryTrasport', header: 'Auxilio Transporte' },
             { field: 'total', header: 'Total a Pagar' }
         ],
         globalFiltes: [],
@@ -119,7 +117,6 @@ export class EmployeeHours {
 
             { pipe: null, id: 'hrsExtDomNoc', title: 'Horas Extras Nocturnas Dominicales', size: '10rem' },
             { pipe: 'price', id: 'valExtDomNoc', title: 'Valor Horas Extras Nocturnas Dominicales', size: '12rem' },
-            { pipe: 'price', id: 'auxiliaryTrasport', title: 'Auxilio Transporte', size: '12rem' },
             { pipe: 'price', id: 'total', title: 'Total a Pagar', size: '12rem' }
         ],
         actions: [

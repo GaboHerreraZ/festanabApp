@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, switchMap } from 'rxjs';
@@ -17,6 +17,10 @@ import { apiErrorMessage } from '@core/http/api-error';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
 import { CopPipe } from '@shared/pipes/cop.pipe';
+import { FormDialog } from '@shared/components/form-dialog/form-dialog';
+import { FieldError } from '@shared/components/field-error/field-error';
+import { EmptyState } from '@shared/components/empty-state/empty-state';
+import { AccordionToggleIcon } from '@shared/components/accordion-toggle-icon/accordion-toggle-icon';
 import { refreshable } from '@shared/utils/refreshable';
 import { defaultTimeRange, endOfToday, startBeforeEndValidator } from '@shared/forms/time-range';
 import { HOUR_AMOUNT_FIELDS } from '@shared/table-settings/hours-table';
@@ -30,7 +34,25 @@ const HOUR_COUNT_FIELDS = HOUR_AMOUNT_FIELDS.filter((f) => f.startsWith('hrs'));
     selector: 'app-labour',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, AutoCompleteModule, DatePickerModule, InputTextModule, DialogModule, AccordionModule, InputNumberModule, TextareaModule, EmployeeHours, CopPipe],
+    imports: [
+        FormsModule,
+        ReactiveFormsModule,
+        ButtonModule,
+        AutoCompleteModule,
+        DatePickerModule,
+        InputTextModule,
+        DialogModule,
+        AccordionModule,
+        InputNumberModule,
+        TextareaModule,
+        EmployeeHours,
+        CopPipe,
+        DecimalPipe,
+        FormDialog,
+        FieldError,
+        EmptyState,
+        AccordionToggleIcon
+    ],
     templateUrl: './labour.html'
 })
 export class Labour {
@@ -47,7 +69,9 @@ export class Labour {
 
     private readonly refresh$ = new Subject<void>();
     readonly employeesHours = refreshable(this.eventId, this.refresh$, (id) => this.eventService.getHoursByEventId(id), [] as IEmployeeHours[]);
-    readonly eventTotal = computed(() => this.employeesHours().reduce((acc, emp) => acc + this.employeeTotalAmount(emp), 0));
+    /** Per-employee totals derived once per load instead of per change-detection pass. */
+    readonly rows = computed(() => this.employeesHours().map((emp) => ({ emp, totalHours: this.employeeTotalHours(emp), totalAmount: this.employeeTotalAmount(emp) })));
+    readonly eventTotal = computed(() => this.rows().reduce((acc, row) => acc + row.totalAmount, 0));
 
     readonly today = endOfToday();
 
@@ -55,7 +79,7 @@ export class Labour {
     readonly detailTitle = signal('');
 
     readonly rejectDialog = signal(false);
-    rejectObservations = '';
+    readonly rejectObservations = signal('');
     private rejectTarget: IHour | null = null;
 
     readonly form = this.fb.group(
@@ -71,11 +95,11 @@ export class Labour {
         { validators: startBeforeEndValidator }
     );
 
-    employeeTotalHours(emp: IEmployeeHours): number {
+    private employeeTotalHours(emp: IEmployeeHours): number {
         return emp.horas.reduce((acc, h) => acc + HOUR_COUNT_FIELDS.reduce((sum, field) => sum + (h[field] || 0), 0), 0);
     }
 
-    employeeTotalAmount(emp: IEmployeeHours): number {
+    private employeeTotalAmount(emp: IEmployeeHours): number {
         return emp.horas.reduce((acc, h) => acc + (h.total || 0), 0);
     }
 
@@ -149,19 +173,19 @@ export class Labour {
 
     openRejectDialog(item: IHour) {
         this.rejectTarget = item;
-        this.rejectObservations = '';
+        this.rejectObservations.set('');
         this.rejectDialog.set(true);
     }
 
     closeRejectDialog() {
         this.rejectDialog.set(false);
         this.rejectTarget = null;
-        this.rejectObservations = '';
+        this.rejectObservations.set('');
     }
 
     confirmReject() {
         if (!this.rejectTarget) return;
-        this.callApproval(this.rejectTarget, false, this.rejectObservations.trim());
+        this.callApproval(this.rejectTarget, false, this.rejectObservations().trim());
     }
 
     deleteItem(item: IHour, emp: IEmployeeHours) {

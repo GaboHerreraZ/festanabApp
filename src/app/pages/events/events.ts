@@ -1,178 +1,121 @@
-import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject } from '@angular/core';
-import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { Table as TablePrime, TableModule } from 'primeng/table';
-import { ToolbarModule } from 'primeng/toolbar';
-import { Event as EventFesta } from '../../core/models/event';
-import { BehaviorSubject, catchError, debounceTime, distinctUntilChanged, of, Subject, switchMap } from 'rxjs';
-import { EventsService } from './events.service';
-import { DatePickerModule } from 'primeng/datepicker';
-import { TextareaModule } from 'primeng/textarea';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { ICustomer } from '../../core/models/customer';
-import { AutoCompleteCompleteEvent, AutoCompleteModule, AutoCompleteSelectEvent } from 'primeng/autocomplete';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { CustomerService } from '../customer/customer.service';
-import { TagModule } from 'primeng/tag';
-import { Table } from '../../shared/components/table/table';
-import { TableSettings } from '../../core/models/table-setting';
-import { SelectModule } from 'primeng/select';
-import { EVENT_STATUS_OPTIONS, eventStatusLabel, eventStatusSeverity } from '@core/models/event-status';
+import { BehaviorSubject, catchError, debounceTime, distinctUntilChanged, of, Subject, switchMap } from 'rxjs';
+import { ButtonModule } from 'primeng/button';
+import { InputTextModule } from 'primeng/inputtext';
+import { ToolbarModule } from 'primeng/toolbar';
+import { DatePickerModule } from 'primeng/datepicker';
+import { SelectChangeEvent, SelectModule } from 'primeng/select';
+import { AutoCompleteCompleteEvent, AutoCompleteModule, AutoCompleteSelectEvent } from 'primeng/autocomplete';
+import { Event as EventFesta } from '@core/models/event';
+import { ICustomer } from '@core/models/customer';
+import { TableSettings } from '@core/models/table-setting';
+import { EVENT_STATUS_OPTIONS, EventStatus, eventStatusLabel, eventStatusSeverity } from '@core/models/event-status';
 import { NotificationService } from '@core/services/notification';
+import { Table } from '@shared/components/table/table';
+import { FormDialog } from '@shared/components/form-dialog/form-dialog';
+import { FieldError } from '@shared/components/field-error/field-error';
+import { CustomerService } from '../customer/customer.service';
+import { EventsService } from './events.service';
 
+interface EventFilters {
+    status?: string;
+    search?: string;
+}
+
+/** Event list with server-side status/search filters and the create/edit dialog. */
 @Component({
     selector: 'app-events',
-    imports: [
-        CommonModule,
-        Table,
-        ButtonModule,
-        InputTextModule,
-        TagModule,
-        AutoCompleteModule,
-        TableModule,
-        ToolbarModule,
-        IconFieldModule,
-        InputIconModule,
-        InputNumberModule,
-        DialogModule,
-        FormsModule,
-        DatePickerModule,
-        TextareaModule,
-        ReactiveFormsModule,
-        SelectModule
-    ],
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [FormsModule, ReactiveFormsModule, Table, FormDialog, FieldError, ButtonModule, InputTextModule, AutoCompleteModule, ToolbarModule, DatePickerModule, SelectModule],
     templateUrl: './events.html'
 })
 export class Events {
     private readonly destroyRef = inject(DestroyRef);
+    private readonly router = inject(Router);
+    private readonly notify = inject(NotificationService);
+    private readonly eventService = inject(EventsService);
+    private readonly customerService = inject(CustomerService);
 
     readonly eventStatus = EVENT_STATUS_OPTIONS;
 
-    eventService = inject(EventsService);
+    readonly selectedStatus = signal<EventStatus | null>('inQuote');
+    private searchValue = '';
+    private readonly filters$ = new BehaviorSubject<EventFilters>({ status: 'inQuote' });
+    private readonly searchInput$ = new Subject<string>();
 
-    customerService = inject(CustomerService);
-
-    private readonly notify = inject(NotificationService);
-    selectedStatus: string | null = 'inQuote';
-    searchValue: string = '';
-
-    refresh$ = new BehaviorSubject<{ status?: string; search?: string }>({ status: 'inQuote' });
-
-    private searchInput$ = new Subject<string>();
-
-    private searchTerm$ = new Subject<string>();
-
-    suggestions$ = this.searchTerm$.pipe(
-        debounceTime(300),
-        distinctUntilChanged(),
-        switchMap((term) => this.fetchSuggestions(term))
-    );
-
-    suggestionsSignal = toSignal(this.suggestions$, { initialValue: [] });
-
-    events$ = this.refresh$.pipe(
-        switchMap((filters) =>
-            this.eventService.getAllEvents(filters).pipe(
-                catchError(() => {
-                    this.notify.error('No se pudo cargar las cotizaciones.');
-                    return of([]);
-                })
+    readonly events = toSignal(
+        this.filters$.pipe(
+            switchMap((filters) =>
+                this.eventService.getAllEvents(filters).pipe(
+                    catchError(() => {
+                        this.notify.error('No se pudo cargar las cotizaciones.');
+                        return of([] as EventFesta[]);
+                    })
+                )
             )
-        )
+        ),
+        { initialValue: [] as EventFesta[] }
     );
 
-    events = toSignal(this.events$, { initialValue: [] });
+    private readonly customerTerm$ = new Subject<string>();
+    readonly customerSuggestions = toSignal(
+        this.customerTerm$.pipe(
+            debounceTime(300),
+            distinctUntilChanged(),
+            switchMap((term) => (term.length < 3 ? of([] as ICustomer[]) : this.customerService.search(term)))
+        ),
+        { initialValue: [] as ICustomer[] }
+    );
 
-    form!: FormGroup;
+    readonly eventDialog = signal(false);
 
-    eventDialog: boolean = false;
+    readonly form = inject(FormBuilder).group({
+        _id: [null as string | null],
+        owner: ['' as string | ICustomer, Validators.required],
+        nit: [{ value: '', disabled: true }, Validators.required],
+        description: [''],
+        location: [''],
+        date: [null as Date | null],
+        time: [null as Date | null],
+        customerId: [null as string | null],
+        status: ['inQuote' as EventStatus]
+    });
 
-    customerSearch: ICustomer[] = [];
-
-    router = inject(Router);
-
-    tableSettings: TableSettings<EventFesta> = {
+    readonly tableSettings: TableSettings<EventFesta> = {
         globalFilters: ['owner', 'nit'],
         columns: [
-            {
-                field: 'status',
-                title: 'Estado',
-                width: '10rem',
-                type: 'tag'
-            },
-            {
-                field: 'owner',
-                title: 'Nombre',
-                width: '16rem'
-            },
-            {
-                field: 'nit',
-                title: 'Cédula / Nit',
-                width: '10rem'
-            },
-            {
-                field: 'description',
-                title: 'Tipo de Evento',
-                width: '16rem'
-            },
-            {
-                field: 'location',
-                title: 'Ubicación',
-                width: '16rem'
-            },
-            {
-                format: 'date',
-                field: 'date',
-                title: 'Fecha Evento',
-                width: '16rem'
-            },
-            {
-                format: 'time',
-                field: 'time',
-                title: 'Hora Evento',
-                width: '10rem'
-            }
+            { field: 'status', title: 'Estado', width: '10rem', type: 'tag', sortable: false },
+            { field: 'owner', title: 'Nombre', width: '16rem' },
+            { field: 'nit', title: 'Cédula / Nit', width: '10rem' },
+            { field: 'description', title: 'Tipo de Evento', width: '16rem' },
+            { field: 'location', title: 'Ubicación', width: '16rem' },
+            { field: 'date', title: 'Fecha Evento', width: '16rem', format: 'date' },
+            { field: 'time', title: 'Hora Evento', width: '10rem', format: 'time' }
         ],
         actions: [
-            {
-                id: 'edit',
-                icon: 'pi pi-pencil',
-                action: (row) => this.editEvent(row)
-            },
-            {
-                id: 'detail',
-                icon: 'pi pi-pen-to-square',
-                action: (row) => this.goEventDetail(row)
-            },
-            {
-                id: 'clone',
-                icon: 'pi pi-clone',
-                action: (row) => this.clone(row)
-            }
+            { id: 'edit', icon: 'pi pi-pencil', tooltip: 'Editar', action: (row) => this.editEvent(row) },
+            { id: 'detail', icon: 'pi pi-pen-to-square', tooltip: 'Abrir', action: (row) => this.goEventDetail(row) },
+            { id: 'clone', icon: 'pi pi-clone', tooltip: 'Clonar', action: (row) => this.clone(row) }
         ],
         tag: {
-            severity: (row) => eventStatusSeverity(row?.status),
-            label: (row) => eventStatusLabel(row?.status)
+            severity: (row) => eventStatusSeverity(row.status),
+            label: (row) => eventStatusLabel(row.status)
         }
     };
 
-    constructor(private fb: FormBuilder) {
-        this.loadData();
-        this.searchInput$.pipe(debounceTime(400), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
+    constructor() {
+        this.searchInput$.pipe(debounceTime(400), distinctUntilChanged(), takeUntilDestroyed()).subscribe((value) => {
             this.searchValue = value;
             this.emitFilters();
         });
     }
 
-    onFilterEvents(event: any) {
-        this.selectedStatus = event.value ?? null;
+    onFilterEvents(event: SelectChangeEvent) {
+        this.selectedStatus.set(event.value ?? null);
         this.emitFilters();
     }
 
@@ -181,41 +124,52 @@ export class Events {
     }
 
     clearFilters() {
-        this.selectedStatus = null;
+        this.selectedStatus.set(null);
         this.searchValue = '';
         this.emitFilters();
     }
 
-    private emitFilters() {
-        this.refresh$.next({
-            status: this.selectedStatus ?? undefined,
-            search: this.searchValue || undefined
-        });
+    onSelectCustomer(event: AutoCompleteSelectEvent) {
+        const customer: ICustomer = event.value;
+        this.form.patchValue({ customerId: customer._id ?? null, owner: customer.name ?? '', nit: customer.nit ?? '' });
     }
 
-    onSelectCustomer(customer: AutoCompleteSelectEvent) {
-        const { _id, name, nit } = customer.value;
-        this.form.patchValue({
-            customerId: _id,
-            owner: name,
-            nit: nit
-        });
-    }
-
-    search(event: AutoCompleteCompleteEvent) {
-        this.searchTerm$.next(event.query);
+    searchCustomers(event: AutoCompleteCompleteEvent) {
+        this.customerTerm$.next(event.query);
     }
 
     openNew() {
-        this.eventDialog = true;
+        this.form.reset({ status: 'inQuote' });
+        this.eventDialog.set(true);
     }
 
-    onGlobalFilter(table: TablePrime, event: Event) {
-        table.filterGlobal((event.target as HTMLInputElement).value, 'contains');
+    editEvent(event: EventFesta) {
+        this.form.reset({ status: 'inQuote' });
+        this.form.patchValue({ ...event, date: event.date ? new Date(event.date) : null, time: event.time ? new Date(event.time) : null });
+        this.eventDialog.set(true);
     }
 
-    hideDialog() {
-        this.eventDialog = false;
+    saveEvent() {
+        if (this.form.invalid) {
+            this.form.markAllAsTouched();
+            return;
+        }
+
+        const raw = this.form.getRawValue();
+        const owner = raw.owner && typeof raw.owner === 'object' ? (raw.owner.name ?? '') : (raw.owner ?? '');
+        const event = { ...raw, owner } as EventFesta;
+
+        this.eventService
+            .addEditEvents(event)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: (saved) => {
+                    this.eventDialog.set(false);
+                    this.notify.success('Evento guardado correctamente.');
+                    this.goEventDetail(saved);
+                },
+                error: () => this.notify.error('No se pudo guardar el evento.')
+            });
     }
 
     clone(event: EventFesta) {
@@ -223,63 +177,16 @@ export class Events {
             .cloneEvent(event._id!)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
-                next: (cloned) => {
-                    this.goEventDetail({ ...cloned, _id: cloned.eventId });
-                },
-                error: () => {
-                    this.notify.error('No se pudo clonar el evento.');
-                }
+                next: (cloned) => this.goEventDetail({ ...cloned, _id: cloned.eventId }),
+                error: () => this.notify.error('No se pudo clonar el evento.')
             });
-    }
-
-    saveEvent() {
-        const event = this.form.getRawValue();
-
-        this.eventService
-            .addEditEvents(event)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-                next: (data) => {
-                    this.notify.success('Evento guardado correctamente.');
-                    this.goEventDetail(data);
-                },
-                error: () => {
-                    this.notify.error('No se pudo guardar el evento.');
-                },
-                complete: () => {
-                    this.eventDialog = false;
-                }
-            });
-    }
-
-    editEvent(event: EventFesta) {
-        this.eventDialog = true;
-        this.form.patchValue({ ...event, date: new Date(event.date!), time: event.time ? new Date(event.time) : undefined });
     }
 
     goEventDetail(event: EventFesta) {
         this.router.navigate(['/pages/event-detail', event._id]);
     }
 
-    private loadData() {
-        this.form = this.fb.group({
-            _id: [null],
-            owner: ['', Validators.required],
-            nit: [{ value: '', disabled: true }, Validators.required],
-            description: [''],
-            location: [''],
-            date: [null],
-            time: [null],
-            customerId: [null],
-            status: ['inQuote']
-        });
-    }
-
-    private fetchSuggestions(term: string) {
-        if (!term || term.length < 3) {
-            return of([]);
-        }
-
-        return this.customerService.search(term);
+    private emitFilters() {
+        this.filters$.next({ status: this.selectedStatus() ?? undefined, search: this.searchValue || undefined });
     }
 }

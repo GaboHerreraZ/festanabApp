@@ -1,10 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, switchMap } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { map, startWith, Subject, switchMap } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { ToolbarModule } from 'primeng/toolbar';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -18,6 +16,8 @@ import { Bill } from '@core/models/bill';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
 import { refreshable } from '@shared/utils/refreshable';
+import { FormDialog } from '@shared/components/form-dialog/form-dialog';
+import { FieldError } from '@shared/components/field-error/field-error';
 import { EventsService } from '../../events.service';
 
 const asOptions = (values: readonly string[]) => values.map((value) => ({ key: value, value }));
@@ -26,7 +26,7 @@ const asOptions = (values: readonly string[]) => values.map((value) => ({ key: v
     selector: 'app-bills',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, ReactiveFormsModule, Table, ButtonModule, CheckboxModule, InputTextModule, TextareaModule, SelectModule, DatePickerModule, DialogModule, InputNumberModule, ToolbarModule],
+    imports: [ReactiveFormsModule, Table, ButtonModule, CheckboxModule, InputTextModule, TextareaModule, SelectModule, DatePickerModule, InputNumberModule, ToolbarModule, FormDialog, FieldError],
     templateUrl: './bills.html'
 })
 export class Bills {
@@ -88,9 +88,14 @@ export class Bills {
         });
     }
 
-    get isTransfer(): boolean {
-        return this.form.controls.paymentType.value === 'Transferencia';
-    }
+    /** Drives the "Medio de Pago" field; as a signal it also works under OnPush. */
+    readonly isTransfer = toSignal(
+        this.form.controls.paymentType.valueChanges.pipe(
+            startWith(this.form.controls.paymentType.value),
+            map((type) => type === 'Transferencia')
+        ),
+        { initialValue: false }
+    );
 
     openDialog(bill: Bill | null) {
         this.form.reset();

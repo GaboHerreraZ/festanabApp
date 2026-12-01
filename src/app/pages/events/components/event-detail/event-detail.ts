@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { filter, map, merge, switchMap } from 'rxjs';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
@@ -6,7 +6,7 @@ import { TabsModule } from 'primeng/tabs';
 import { EventsService } from '../../events.service';
 import { IEventTotal } from '../../../../core/models/event-total';
 import { EVENT_STATUS_OPTIONS, EventStatus, eventStatusMeta, isEventStatus } from '@core/models/event-status';
-import { CommonModule } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
 import { exportToExcel } from '../../../../shared/utils/export-event';
@@ -37,8 +37,9 @@ type ToggleableTotal = 'totalRentalPrice' | 'totalHourCost' | 'totalBillValue' |
 
 @Component({
     selector: 'app-event-detail',
-    imports: [TabsModule, RouterModule, CommonModule, ButtonModule, TooltipModule, MaskPipe, SelectModule, FormsModule, CopPipe, LongDatePipe],
+    imports: [TabsModule, RouterModule, DatePipe, ButtonModule, TooltipModule, MaskPipe, SelectModule, FormsModule, CopPipe, LongDatePipe],
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './event-detail.html'
 })
 export class EventDetail implements OnInit {
@@ -69,12 +70,12 @@ export class EventDetail implements OnInit {
 
     readonly statusBorder = computed(() => `2px solid ${eventStatusMeta(this.totalEvent().status).border}`);
 
-    showTotals: Record<ToggleableTotal, boolean> = {
+    readonly showTotals = signal<Record<ToggleableTotal, boolean>>({
         totalRentalPrice: false,
         totalHourCost: false,
         totalBillValue: false,
         utility: false
-    };
+    });
 
     constructor() {
         // Totals reload when the event changes and whenever a tab asks for it (items, bills, hours).
@@ -129,8 +130,8 @@ export class EventDetail implements OnInit {
             });
     }
 
-    toggle(visible: boolean, total: ToggleableTotal) {
-        this.showTotals = { ...this.showTotals, [total]: visible };
+    toggle(total: ToggleableTotal) {
+        this.showTotals.update((current) => ({ ...current, [total]: !current[total] }));
     }
 
     updateStatus(change: SelectChangeEvent) {

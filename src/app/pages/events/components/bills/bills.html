@@ -12,84 +12,57 @@
     <app-table [settings]="tableSettings" [footer]="billsFooter()" [title]="'Administrar Gastos'" [data]="bills()" [hideActions]="completed" />
 </div>
 
-<p-dialog [visible]="billDialog()" (visibleChange)="billDialog.set($event)" [style]="{ width: '450px' }" header="Detalle del Gasto" [modal]="true">
-    <ng-template #content>
-        <form [formGroup]="form" class="flex flex-col gap-6">
-            <div class="grid grid-cols-12 gap-4">
-                <div class="col-span-6">
-                    <label for="date" class="block font-bold mb-3">Fecha del Gasto</label>
-                    <p-datepicker inputId="date" formControlName="date" [iconDisplay]="'input'" [showIcon]="true" [appendTo]="'body'" fluid />
-                    @if (form.controls.date.touched && form.controls.date.invalid) {
-                        <small class="text-red-500">Fecha del Gasto es requerida.</small>
-                    }
-                </div>
-                <div class="col-span-6">
-                    <label for="value" class="block font-bold mb-3">Valor</label>
-                    <p-inputnumber inputId="value" formControlName="value" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
-                    @if (form.controls.value.touched && form.controls.value.invalid) {
-                        <small class="text-red-500">Valor del gasto es requerido.</small>
-                    }
+<app-form-dialog [(visible)]="billDialog" header="Detalle del Gasto" [form]="form" (save)="saveBill()">
+    <form [formGroup]="form" class="flex flex-col gap-6">
+        <div class="grid grid-cols-12 gap-4">
+            <div class="col-span-6">
+                <label for="date" class="block font-bold mb-3">Fecha del Gasto</label>
+                <p-datepicker inputId="date" formControlName="date" [iconDisplay]="'input'" [showIcon]="true" [appendTo]="'body'" fluid />
+                <app-field-error [control]="form.controls.date" message="Fecha del Gasto es requerida." />
+            </div>
+            <div class="col-span-6">
+                <label for="value" class="block font-bold mb-3">Valor</label>
+                <p-inputnumber inputId="value" formControlName="value" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                <app-field-error [control]="form.controls.value" message="Valor del gasto es requerido." />
+            </div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-4">
+            <div class="col-span-9">
+                <label for="name" class="block font-bold mb-3">Concepto</label>
+                <input type="text" pInputText id="name" formControlName="name" autofocus fluid />
+                <app-field-error [control]="form.controls.name" message="Concepto es requerido." />
+            </div>
+            <div class="col-span-3 flex justify-center items-center">
+                <div class="flex flex-col justify-center items-center">
+                    <label for="conciliation" class="font-bold">Conciliación</label>
+                    <p-checkbox inputId="conciliation" formControlName="conciliation" [binary]="true" />
                 </div>
             </div>
+        </div>
 
-            <div class="grid grid-cols-12 gap-4">
-                <div class="col-span-9">
-                    <label for="name" class="block font-bold mb-3">Concepto</label>
-                    <input type="text" pInputText id="name" formControlName="name" autofocus fluid />
-                    @if (form.controls.name.touched && form.controls.name.invalid) {
-                        <small class="text-red-500">Concepto es requerido.</small>
-                    }
-                </div>
-                <div class="col-span-3 flex justify-center items-center">
-                    <div class="flex flex-col justify-center items-center">
-                        <label for="conciliation" class="font-bold">Conciliación</label>
-                        <p-checkbox inputId="conciliation" formControlName="conciliation" [binary]="true" />
-                    </div>
-                </div>
-            </div>
+        <div>
+            <label for="paymentType" class="block font-bold mb-3">Tipo de Pago</label>
+            <p-select inputId="paymentType" [options]="paymentTypes" formControlName="paymentType" [checkmark]="true" optionLabel="value" optionValue="value" [showClear]="true" placeholder="Seleccionar tipo de pago" class="w-full" />
+            <app-field-error [control]="form.controls.paymentType" message="Tipo de pago es requerido." />
+        </div>
 
+        @if (isTransfer()) {
             <div>
-                <label for="paymentType" class="block font-bold mb-3">Tipo de Pago</label>
-                <p-select inputId="paymentType" [options]="paymentTypes" formControlName="paymentType" [checkmark]="true" optionLabel="value" optionValue="value" [showClear]="true" placeholder="Seleccionar tipo de pago" class="w-full" />
-                @if (form.controls.paymentType.touched && form.controls.paymentType.invalid) {
-                    <small class="text-red-500">Tipo de pago es requerido.</small>
-                }
+                <label for="paymentCompany" class="block font-bold mb-3">Medio de Pago</label>
+                <p-select inputId="paymentCompany" [options]="paymentCompanies" formControlName="paymentCompany" [checkmark]="true" optionLabel="value" optionValue="value" [showClear]="true" placeholder="Seleccionar medio de pago" class="w-full" />
+                <app-field-error [control]="form.controls.paymentCompany" message="Medio de pago es requerido." />
             </div>
+        }
 
-            @if (isTransfer) {
-                <div>
-                    <label for="paymentCompany" class="block font-bold mb-3">Medio de Pago</label>
-                    <p-select
-                        inputId="paymentCompany"
-                        [options]="paymentCompanies"
-                        formControlName="paymentCompany"
-                        [checkmark]="true"
-                        optionLabel="value"
-                        optionValue="value"
-                        [showClear]="true"
-                        placeholder="Seleccionar medio de pago"
-                        class="w-full"
-                    />
-                    @if (form.controls.paymentCompany.touched && form.controls.paymentCompany.invalid) {
-                        <small class="text-red-500">Medio de pago es requerido.</small>
-                    }
-                </div>
-            }
+        <div>
+            <label for="billType" class="block font-bold mb-3">Tipo de Gasto</label>
+            <p-select inputId="billType" [options]="billTypes" formControlName="billType" [checkmark]="true" optionLabel="value" optionValue="value" [showClear]="true" placeholder="Seleccionar tipo de gasto" class="w-full" />
+        </div>
 
-            <div>
-                <label for="billType" class="block font-bold mb-3">Tipo de Gasto</label>
-                <p-select inputId="billType" [options]="billTypes" formControlName="billType" [checkmark]="true" optionLabel="value" optionValue="value" [showClear]="true" placeholder="Seleccionar tipo de gasto" class="w-full" />
-            </div>
-
-            <div>
-                <label for="observations" class="block font-bold mb-3">Observaciones</label>
-                <textarea id="observations" class="w-full" rows="4" maxlength="100" pTextarea formControlName="observations"></textarea>
-            </div>
-        </form>
-    </ng-template>
-
-    <ng-template #footer>
-        <p-button label="Cancelar" icon="pi pi-times" text (click)="hideDialog()" />
-        <p-button label="Guardar" icon="pi pi-check" (click)="saveBill()" />
-    </ng-template>
-</p-dialog>
+        <div>
+            <label for="observations" class="block font-bold mb-3">Observaciones</label>
+            <textarea id="observations" class="w-full" rows="4" maxlength="100" pTextarea formControlName="observations"></textarea>
+        </div>
+    </form>
+</app-form-dialog>

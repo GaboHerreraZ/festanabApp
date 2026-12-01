@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map, of, switchMap } from 'rxjs';
@@ -10,9 +10,25 @@ import { CopPipe } from '@shared/pipes/cop.pipe';
 import { LongDatePipe } from '@shared/pipes/long-date.pipe';
 import { hoursTableSettings } from '@shared/table-settings/hours-table';
 import { servicesTableSettings } from '@shared/table-settings/services-table';
-import { IBillingHourRecord, IBillingServiceRecord } from '@core/models/event-billing';
+import { IBillingHourRecord, IBillingServiceRecord, IEmployeeBilling } from '@core/models/event-billing';
 import { IPaymentReceipt } from '@core/models/payment-receipt';
 import { EventsService } from '../events/events.service';
+
+/** Receipt plus the two derived values the template needs. */
+interface ReceiptView extends IPaymentReceipt {
+    isImage: boolean;
+    /** The download attribute is ignored cross-origin; Supabase honours `?download=`. */
+    downloadUrl: string;
+}
+
+/** Event header merged with the employee's own billing block. */
+type EmployeeBillingView = Omit<IEmployeeBilling, 'paymentReceipt'> & {
+    owner: string;
+    date: string;
+    time: string;
+    location: string;
+    receipt: ReceiptView | null;
+};
 
 /** Public page: one employee's settlement for one event (`/employee-billing/:eventId/:employeeId`). */
 @Component({
@@ -20,7 +36,7 @@ import { EventsService } from '../events/events.service';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './employee-billing.html',
-    imports: [CommonModule, ImageModule, PanelModule, Table, CopPipe, LongDatePipe]
+    imports: [DatePipe, ImageModule, PanelModule, Table, CopPipe, LongDatePipe]
 })
 export class EmployeeBilling {
     private readonly route = inject(ActivatedRoute);
@@ -29,30 +45,18 @@ export class EmployeeBilling {
     readonly tableSettingsHours = hoursTableSettings<IBillingHourRecord>();
     readonly tableSettingsServices = servicesTableSettings<IBillingServiceRecord>();
 
-    /** Event header merged with the employee's own billing block (`event.billing[0]`). */
-    readonly billingEmploye = toSignal(
+    readonly billing = toSignal(
         this.route.paramMap.pipe(
             map((params) => ({ eventId: params.get('eventId'), employeeId: params.get('employeeId') })),
-            switchMap(({ eventId, employeeId }) =>
-                !eventId || !employeeId
-                    ? of(null)
-                    : this.eventService.getEmployeeBilling(eventId, employeeId).pipe(
-                          map((res) => {
-                              const { billing, ...rest } = res[0].event;
-                              return { ...rest, ...billing[0] };
-                          })
-                      )
-            )
+            switchMap(({ eventId, employeeId }) => (!eventId || !employeeId ? of(null) : this.eventService.getEmployeeBilling(eventId, employeeId).pipe(map((res) => this.toView(res[0].event)))))
         ),
         { initialValue: null }
     );
 
-    isImageReceipt(receipt: IPaymentReceipt | null | undefined): boolean {
-        return typeof receipt?.mimeType === 'string' && receipt.mimeType.startsWith('image/');
-    }
-
-    // El atributo download se ignora cross-origin; Supabase respeta ?download=.
-    downloadUrl(receipt: IPaymentReceipt): string {
-        return `${receipt.url}?download=${encodeURIComponent(receipt.fileName)}`;
+    private toView(event: { billing: IEmployeeBilling[]; owner: string; date: string; time: string; location: string }): EmployeeBillingView {
+        const { billing, ...header } = event;
+        const { paymentReceipt, ...mine } = billing[0];
+        const receipt: ReceiptView | null = paymentReceipt ? { ...paymentReceipt, isImage: paymentReceipt.mimeType.startsWith('image/'), downloadUrl: `${paymentReceipt.url}?download=${encodeURIComponent(paymentReceipt.fileName)}` } : null;
+        return { ...header, ...mine, receipt };
     }
 }

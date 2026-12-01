@@ -1,14 +1,17 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { ToastModule } from 'primeng/toast';
-import { EventsService } from '../../events/events.service';
 import { NotificationService } from '@core/services/notification';
 import { CopPipe } from '@shared/pipes/cop.pipe';
+import { endOfToday } from '@shared/forms/time-range';
+import { HOUR_AMOUNT_FIELDS, HourAmountsRow } from '@shared/table-settings/hours-table';
+import { EventsService } from '../../events/events.service';
 
 interface ResultRow {
     label: string;
@@ -16,32 +19,51 @@ interface ResultRow {
     type: 'number' | 'currency';
 }
 
+/** What `event/debug-classify-hours` answers: the surcharge buckets plus the days it touched. */
+type HourAmountField = (typeof HOUR_AMOUNT_FIELDS)[number];
+type ClassifiedHours = Partial<Pick<HourAmountsRow, HourAmountField>> & { coveredDays?: unknown[]; auxiliaryTrasport?: number };
+
+const BUCKET_ROWS: { label: string; field: HourAmountField; type: ResultRow['type'] }[] = [
+    { label: 'Horas Ordinarias', field: 'hrsOrd', type: 'number' },
+    { label: 'Valor Horas Ordinarias', field: 'valHrsOrd', type: 'currency' },
+    { label: 'Horas Extras Diurnas', field: 'hrsExtDia', type: 'number' },
+    { label: 'Valor Horas Extras Diurnas', field: 'valExtDia', type: 'currency' },
+    { label: 'Horas Nocturnas Ordinarias', field: 'hrsNoc', type: 'number' },
+    { label: 'Valor Horas Nocturnas Ordinarias', field: 'valHrsNoc', type: 'currency' },
+    { label: 'Horas Extras Nocturnas', field: 'hrsExtNoc', type: 'number' },
+    { label: 'Valor Horas Extras Nocturnas', field: 'valExtNoc', type: 'currency' },
+    { label: 'Horas Diurnas Dominicales', field: 'hrsDomDia', type: 'number' },
+    { label: 'Valor Horas Diurnas Dominicales', field: 'valDomDia', type: 'currency' },
+    { label: 'Horas Extra Diurnas Dominicales', field: 'hrsExtDomDia', type: 'number' },
+    { label: 'Valor Horas Extra Diurnas Dominicales', field: 'valExtDomDia', type: 'currency' },
+    { label: 'Horas Nocturnas Dominicales', field: 'hrsDomNoc', type: 'number' },
+    { label: 'Valor Horas Nocturnas Dominicales', field: 'valDomNoc', type: 'currency' },
+    { label: 'Horas Extras Nocturnas Dominicales', field: 'hrsExtDomNoc', type: 'number' },
+    { label: 'Valor Horas Extras Nocturnas Dominicales', field: 'valExtDomNoc', type: 'currency' }
+];
+
+/** Debug UI over the API's hour classifier; the math itself lives in the backend. */
 @Component({
     selector: 'app-hours-calculator',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, ButtonModule, DatePickerModule, InputNumberModule, ToastModule, CopPipe],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [ReactiveFormsModule, ButtonModule, DatePickerModule, InputNumberModule, ToastModule, CopPipe, DecimalPipe],
     templateUrl: './hours-calculator.html'
 })
 export class HoursCalculator {
     private readonly destroyRef = inject(DestroyRef);
-
-    private fb = inject(FormBuilder);
-    private eventService = inject(EventsService);
+    private readonly eventService = inject(EventsService);
     private readonly notify = inject(NotificationService);
 
-    loading = signal(false);
-    result = signal<ResultRow[] | null>(null);
-    total = signal<number | null>(null);
+    readonly loading = signal(false);
+    readonly result = signal<ResultRow[] | null>(null);
+    readonly total = signal(0);
 
-    today: Date = (() => {
-        const d = new Date();
-        d.setHours(23, 59, 59, 999);
-        return d;
-    })();
+    readonly today = endOfToday();
 
-    form: FormGroup = this.fb.group({
-        startTime: [this.defaultStart(), Validators.required],
-        endTime: [this.defaultEnd(), Validators.required],
+    readonly form = inject(FormBuilder).nonNullable.group({
+        startTime: [this.at(8), Validators.required],
+        endTime: [this.at(17), Validators.required],
         hourPrice: [50000, [Validators.required, Validators.min(0)]]
     });
 
@@ -52,89 +74,46 @@ export class HoursCalculator {
         }
 
         const { startTime, endTime, hourPrice } = this.form.getRawValue();
-
-        const payload = {
-            startTime: this.toIsoWithOffset(startTime),
-            endTime: this.toIsoWithOffset(endTime),
-            hourPrice: Number(hourPrice)
-        };
-
         this.loading.set(true);
         this.eventService
-            .debugClassifyHours(payload)
-            .pipe(takeUntilDestroyed(this.destroyRef))
+            .debugClassifyHours({ startTime: this.toIsoWithOffset(startTime), endTime: this.toIsoWithOffset(endTime), hourPrice: Number(hourPrice) })
+            .pipe(
+                finalize(() => this.loading.set(false)),
+                takeUntilDestroyed(this.destroyRef)
+            )
             .subscribe({
-                next: (res) => {
-                    this.loading.set(false);
-                    this.applyResult(res);
-                },
-                error: () => {
-                    this.loading.set(false);
-                    this.notify.error('No se pudo calcular las horas.');
-                }
+                next: (res) => this.applyResult(res as ClassifiedHours | null),
+                error: () => this.notify.error('No se pudo calcular las horas.')
             });
     }
 
-    private applyResult(data: any) {
+    private applyResult(data: ClassifiedHours | null) {
         if (!data) {
             this.result.set([]);
             this.total.set(0);
             return;
         }
 
-        const rows: ResultRow[] = [
-            { label: 'Horas Ordinarias', value: data.hrsOrd ?? 0, type: 'number' },
-            { label: 'Valor Horas Ordinarias', value: data.valHrsOrd ?? 0, type: 'currency' },
-            { label: 'Horas Extras Diurnas', value: data.hrsExtDia ?? 0, type: 'number' },
-            { label: 'Valor Horas Extras Diurnas', value: data.valExtDia ?? 0, type: 'currency' },
-            { label: 'Horas Nocturnas Ordinarias', value: data.hrsNoc ?? 0, type: 'number' },
-            { label: 'Valor Horas Nocturnas Ordinarias', value: data.valHrsNoc ?? 0, type: 'currency' },
-            { label: 'Horas Extras Nocturnas', value: data.hrsExtNoc ?? 0, type: 'number' },
-            { label: 'Valor Horas Extras Nocturnas', value: data.valExtNoc ?? 0, type: 'currency' },
-            { label: 'Horas Diurnas Dominicales', value: data.hrsDomDia ?? 0, type: 'number' },
-            { label: 'Valor Horas Diurnas Dominicales', value: data.valDomDia ?? 0, type: 'currency' },
-            { label: 'Horas Extra Diurnas Dominicales', value: data.hrsExtDomDia ?? 0, type: 'number' },
-            { label: 'Valor Horas Extra Diurnas Dominicales', value: data.valExtDomDia ?? 0, type: 'currency' },
-            { label: 'Horas Nocturnas Dominicales', value: data.hrsDomNoc ?? 0, type: 'number' },
-            { label: 'Valor Horas Nocturnas Dominicales', value: data.valDomNoc ?? 0, type: 'currency' },
-            { label: 'Horas Extras Nocturnas Dominicales', value: data.hrsExtDomNoc ?? 0, type: 'number' },
-            { label: 'Valor Horas Extras Nocturnas Dominicales', value: data.valExtDomNoc ?? 0, type: 'currency' },
+        this.result.set([
+            ...BUCKET_ROWS.map((row) => ({ label: row.label, type: row.type, value: data[row.field] ?? 0 })),
             { label: 'Días Cubiertos (Bogotá)', value: data.coveredDays?.length ?? 0, type: 'number' },
             // Aislado: sin empleado no se puede aplicar la regla de un auxilio por día.
             { label: 'Auxilio Transporte (aislado)', value: data.auxiliaryTrasport ?? 0, type: 'currency' }
-        ];
-
-        this.result.set(rows);
+        ]);
         this.total.set(data.total ?? 0);
     }
 
-    private toIsoWithOffset(date: Date | string): string {
-        const d = new Date(date);
-        const tzOffsetMin = -d.getTimezoneOffset();
-        const sign = tzOffsetMin >= 0 ? '+' : '-';
+    /** Local time with its offset, so the API classifies in the user's zone. */
+    private toIsoWithOffset(date: Date): string {
         const pad = (n: number) => String(Math.floor(Math.abs(n))).padStart(2, '0');
-        const offsetH = pad(tzOffsetMin / 60);
-        const offsetM = pad(tzOffsetMin % 60);
-
-        const yyyy = d.getFullYear();
-        const MM = pad(d.getMonth() + 1);
-        const dd = pad(d.getDate());
-        const hh = pad(d.getHours());
-        const mm = pad(d.getMinutes());
-        const ss = pad(d.getSeconds());
-
-        return `${yyyy}-${MM}-${dd}T${hh}:${mm}:${ss}${sign}${offsetH}:${offsetM}`;
+        const offsetMin = -date.getTimezoneOffset();
+        const sign = offsetMin >= 0 ? '+' : '-';
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${sign}${pad(offsetMin / 60)}:${pad(offsetMin % 60)}`;
     }
 
-    private defaultStart(): Date {
+    private at(hour: number): Date {
         const d = new Date();
-        d.setHours(8, 0, 0, 0);
-        return d;
-    }
-
-    private defaultEnd(): Date {
-        const d = new Date();
-        d.setHours(17, 0, 0, 0);
+        d.setHours(hour, 0, 0, 0);
         return d;
     }
 }

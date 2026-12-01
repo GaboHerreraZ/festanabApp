@@ -1,181 +1,92 @@
-import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal, WritableSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize, Observable } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { ChartModule } from 'primeng/chart';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
-import { DashboardCards, DashboardChart } from '../../core/models/dashboard';
-import { DashboardService } from './dashboard.service';
+import { DashboardCards, DashboardChart } from '@core/models/dashboard';
 import { CopPipe } from '@shared/pipes/cop.pipe';
+import { LayoutService } from '../../layout/service/layout.service';
+import { DashboardService } from './dashboard.service';
+
+const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
+/** A loadable dashboard block: its data plus a loading flag for the skeleton. */
+interface Block<T> {
+    data: WritableSignal<T | null>;
+    loading: WritableSignal<boolean>;
+}
 
 @Component({
     selector: 'app-dashboard',
     standalone: true,
-    imports: [CommonModule, FormsModule, ButtonModule, ChartModule, SelectModule, SkeletonModule, CopPipe],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [FormsModule, ButtonModule, ChartModule, SelectModule, SkeletonModule, CopPipe],
     templateUrl: './dashboard.html'
 })
-export class Dashboard implements OnInit {
+export class Dashboard {
     private readonly destroyRef = inject(DestroyRef);
+    private readonly dashboardService = inject(DashboardService);
+    private readonly layoutService = inject(LayoutService);
 
-    private dashboardService = inject(DashboardService);
-    cards = signal<DashboardCards | null>(null);
+    readonly selectedYear = signal(new Date().getFullYear());
+    readonly selectedMonth = signal(new Date().getMonth() + 1);
 
-    monthLabel = signal<string>('');
+    readonly yearOptions = Array.from({ length: 7 }, (_, i) => this.selectedYear() - 5 + i).map((value) => ({ label: `${value}`, value }));
+    readonly monthOptions = MONTHS.map((label, i) => ({ label, value: i + 1 }));
 
-    monthlyEventsData = signal<any>(null);
+    readonly cards: Block<DashboardCards> = { data: signal(null), loading: signal(false) };
+    readonly monthlyEvents: Block<DashboardChart> = { data: signal(null), loading: signal(false) };
+    readonly monthlyUtility: Block<DashboardChart> = { data: signal(null), loading: signal(false) };
+    readonly monthlyHours: Block<DashboardChart> = { data: signal(null), loading: signal(false) };
 
-    monthlyUtilityData = signal<any>(null);
+    readonly monthLabel = computed(() => this.cards.data()?.period.monthLabel ?? '');
 
-    monthlyHoursData = signal<any>(null);
+    /** Re-reads the theme CSS variables whenever dark mode flips, so chart text stays legible. */
+    readonly chartOptions = computed(() => {
+        this.layoutService.isDarkTheme();
+        const style = getComputedStyle(document.documentElement);
+        const textColor = style.getPropertyValue('--text-color');
+        const textMutedColor = style.getPropertyValue('--text-color-secondary');
+        const borderColor = style.getPropertyValue('--surface-border');
 
-    loadingCards = signal<boolean>(false);
+        return {
+            maintainAspectRatio: false,
+            aspectRatio: 0.8,
+            plugins: { legend: { labels: { color: textColor } } },
+            scales: {
+                x: { ticks: { color: textMutedColor }, grid: { color: 'transparent', borderColor: 'transparent' } },
+                y: { ticks: { color: textMutedColor }, grid: { color: borderColor, borderColor: 'transparent', drawTicks: false } }
+            }
+        };
+    });
 
-    loadingMonthlyEvents = signal<boolean>(false);
-
-    loadingMonthlyUtility = signal<boolean>(false);
-
-    loadingMonthlyHours = signal<boolean>(false);
-
-    barOptions: any;
-
-    mixedOptions: any;
-
-    lineOptions: any;
-
-    selectedYear!: number;
-
-    selectedMonth!: number;
-
-    yearOptions: { label: string; value: number }[] = [];
-
-    monthOptions = [
-        { label: 'Enero', value: 1 },
-        { label: 'Febrero', value: 2 },
-        { label: 'Marzo', value: 3 },
-        { label: 'Abril', value: 4 },
-        { label: 'Mayo', value: 5 },
-        { label: 'Junio', value: 6 },
-        { label: 'Julio', value: 7 },
-        { label: 'Agosto', value: 8 },
-        { label: 'Septiembre', value: 9 },
-        { label: 'Octubre', value: 10 },
-        { label: 'Noviembre', value: 11 },
-        { label: 'Diciembre', value: 12 }
-    ];
-
-    ngOnInit(): void {
-        const now = new Date();
-        this.selectedYear = now.getFullYear();
-        this.selectedMonth = now.getMonth() + 1;
-
-        for (let y = this.selectedYear - 5; y <= this.selectedYear + 1; y++) {
-            this.yearOptions.push({ label: `${y}`, value: y });
-        }
-
-        this.initChartOptions();
+    constructor() {
         this.loadDashboard();
     }
 
     loadDashboard(): void {
-        this.loadCards();
-        this.loadMonthlyEvents();
-        this.loadMonthlyUtility();
-        this.loadMonthlyHours();
+        const year = this.selectedYear();
+        const month = this.selectedMonth();
+
+        this.load(this.cards, this.dashboardService.getCards(year, month));
+        this.load(this.monthlyEvents, this.dashboardService.getMonthlyEvents(year, month));
+        this.load(this.monthlyUtility, this.dashboardService.getMonthlyUtility(year, month));
+        this.load(this.monthlyHours, this.dashboardService.getMonthlyHours(year, month), (chart) => ({ ...chart, datasets: chart.datasets.map((d) => ({ ...d, fill: false, tension: 0.4 })) }));
     }
 
-    private loadCards(): void {
-        this.loadingCards.set(true);
-        this.dashboardService
-            .getCards(this.selectedYear, this.selectedMonth)
-            .pipe(takeUntilDestroyed(this.destroyRef))
+    private load<T>(block: Block<T>, source$: Observable<T>, map: (value: T) => T = (v) => v): void {
+        block.loading.set(true);
+        source$
+            .pipe(
+                finalize(() => block.loading.set(false)),
+                takeUntilDestroyed(this.destroyRef)
+            )
             .subscribe({
-                next: (response) => {
-                    this.cards.set(response);
-                    this.monthLabel.set(response.period.monthLabel);
-                    this.loadingCards.set(false);
-                },
-                error: () => this.loadingCards.set(false)
+                next: (value) => block.data.set(map(value)),
+                error: () => block.data.set(null)
             });
-    }
-
-    private loadMonthlyEvents(): void {
-        this.loadingMonthlyEvents.set(true);
-        this.dashboardService
-            .getMonthlyEvents(this.selectedYear, this.selectedMonth)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-                next: (response) => {
-                    this.monthlyEventsData.set(this.toChartData(response));
-                    this.loadingMonthlyEvents.set(false);
-                },
-                error: () => this.loadingMonthlyEvents.set(false)
-            });
-    }
-
-    private loadMonthlyUtility(): void {
-        this.loadingMonthlyUtility.set(true);
-        this.dashboardService
-            .getMonthlyUtility(this.selectedYear, this.selectedMonth)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-                next: (response) => {
-                    this.monthlyUtilityData.set(this.toChartData(response));
-                    this.loadingMonthlyUtility.set(false);
-                },
-                error: () => this.loadingMonthlyUtility.set(false)
-            });
-    }
-
-    private loadMonthlyHours(): void {
-        this.loadingMonthlyHours.set(true);
-        this.dashboardService
-            .getMonthlyHours(this.selectedYear, this.selectedMonth)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-                next: (response) => {
-                    const chart = response;
-                    this.monthlyHoursData.set({
-                        labels: chart.labels,
-                        datasets: chart.datasets.map((d) => ({ ...d, fill: false, tension: 0.4 }))
-                    });
-                    this.loadingMonthlyHours.set(false);
-                },
-                error: () => this.loadingMonthlyHours.set(false)
-            });
-    }
-
-    private toChartData(chart: DashboardChart): any {
-        return { labels: chart.labels, datasets: chart.datasets };
-    }
-
-    private initChartOptions(): void {
-        const documentStyle = getComputedStyle(document.documentElement);
-        const textColor = documentStyle.getPropertyValue('--text-color');
-        const textMutedColor = documentStyle.getPropertyValue('--text-color-secondary');
-        const borderColor = documentStyle.getPropertyValue('--surface-border');
-
-        const baseOptions = {
-            maintainAspectRatio: false,
-            aspectRatio: 0.8,
-            plugins: {
-                legend: { labels: { color: textColor } }
-            },
-            scales: {
-                x: {
-                    ticks: { color: textMutedColor },
-                    grid: { color: 'transparent', borderColor: 'transparent' }
-                },
-                y: {
-                    ticks: { color: textMutedColor },
-                    grid: { color: borderColor, borderColor: 'transparent', drawTicks: false }
-                }
-            }
-        };
-
-        this.barOptions = JSON.parse(JSON.stringify(baseOptions));
-        this.mixedOptions = JSON.parse(JSON.stringify(baseOptions));
-        this.lineOptions = JSON.parse(JSON.stringify(baseOptions));
     }
 }

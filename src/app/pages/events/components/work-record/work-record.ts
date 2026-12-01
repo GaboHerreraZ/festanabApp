@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TabsModule } from 'primeng/tabs';
 import { ButtonModule } from 'primeng/button';
@@ -18,7 +17,7 @@ import { EventBilling } from './components/event-billing/event-billing';
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './work-record.html',
-    imports: [TabsModule, CommonModule, Labour, EventBilling, EmployeeServices, EventStaff, ButtonModule]
+    imports: [TabsModule, Labour, EventBilling, EmployeeServices, EventStaff, ButtonModule]
 })
 export class WorkRecord {
     private readonly destroyRef = inject(DestroyRef);

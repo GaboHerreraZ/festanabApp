@@ -34,10 +34,10 @@
                             <div>
                                 <span class="block text-muted-color font-medium mb-4">Total Cuenta de Cobro</span>
                                 <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">
-                                    {{ showTotals.totalRentalPrice ? (totalEvent().totalRentalPrice | cop) : (totalEvent().totalRentalPrice | mask) + ' COP' }}
+                                    {{ showTotals().totalRentalPrice ? (totalEvent().totalRentalPrice | cop) : (totalEvent().totalRentalPrice | mask) + ' COP' }}
                                 </div>
                             </div>
-                            <p-button [icon]="showTotals.totalRentalPrice ? 'pi pi-eye-slash' : 'pi pi-eye'" (onClick)="toggle(!showTotals.totalRentalPrice, 'totalRentalPrice')" [rounded]="true" />
+                            <p-button [icon]="showTotals().totalRentalPrice ? 'pi pi-eye-slash' : 'pi pi-eye'" (onClick)="toggle('totalRentalPrice')" [rounded]="true" />
                         </div>
                     </div>
                 </div>
@@ -46,9 +46,9 @@
                         <div class="flex justify-between">
                             <div>
                                 <span class="block text-muted-color font-medium mb-4">Total Mano de Obra</span>
-                                <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ showTotals.totalHourCost ? (totalEvent().totalHourCost | cop) : (totalEvent().totalHourCost | mask) + ' COP' }}</div>
+                                <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ showTotals().totalHourCost ? (totalEvent().totalHourCost | cop) : (totalEvent().totalHourCost | mask) + ' COP' }}</div>
                             </div>
-                            <p-button [icon]="showTotals.totalHourCost ? 'pi pi-eye-slash' : 'pi pi-eye'" (onClick)="toggle(!showTotals.totalHourCost, 'totalHourCost')" [rounded]="true" />
+                            <p-button [icon]="showTotals().totalHourCost ? 'pi pi-eye-slash' : 'pi pi-eye'" (onClick)="toggle('totalHourCost')" [rounded]="true" />
                         </div>
                     </div>
                 </div>
@@ -57,20 +57,20 @@
                         <div class="flex justify-between">
                             <div>
                                 <span class="block text-muted-color font-medium mb-4">Total Gastos </span>
-                                <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ showTotals.totalBillValue ? (totalEvent().totalBillValue | cop) : (totalEvent().totalBillValue | mask) + ' COP' }}</div>
+                                <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ showTotals().totalBillValue ? (totalEvent().totalBillValue | cop) : (totalEvent().totalBillValue | mask) + ' COP' }}</div>
                             </div>
-                            <p-button [icon]="showTotals.totalBillValue ? 'pi pi-eye-slash' : 'pi pi-eye'" (onClick)="toggle(!showTotals.totalBillValue, 'totalBillValue')" [rounded]="true" />
+                            <p-button [icon]="showTotals().totalBillValue ? 'pi pi-eye-slash' : 'pi pi-eye'" (onClick)="toggle('totalBillValue')" [rounded]="true" />
                         </div>
                     </div>
                 </div>
                 <div class="col-span-12 lg:col-span-6 xl:col-span-3">
-                    <div class="rounded-[6px] mb-0 !p-4 !py-2" [ngClass]="{ 'bg-red-200': utility() <= 0, 'bg-green-200': utility() > 0, card: utility() === 0 }">
+                    <div class="rounded-[6px] mb-0 !p-4 !py-2" [class.bg-red-200]="utility() < 0" [class.bg-green-200]="utility() > 0" [class.card]="utility() === 0">
                         <div class="flex justify-between">
                             <div>
                                 <span class="block text-muted-color font-medium mb-4">Utilidad</span>
-                                <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ showTotals.utility ? (utility() | cop) : (utility() | mask) + ' COP' }}</div>
+                                <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ showTotals().utility ? (utility() | cop) : (utility() | mask) + ' COP' }}</div>
                             </div>
-                            <p-button [icon]="showTotals.utility ? 'pi pi-eye-slash' : 'pi pi-eye'" (onClick)="toggle(!showTotals.utility, 'utility')" [rounded]="true" />
+                            <p-button [icon]="showTotals().utility ? 'pi pi-eye-slash' : 'pi pi-eye'" (onClick)="toggle('utility')" [rounded]="true" />
                         </div>
                     </div>
                 </div>
@@ -101,7 +101,7 @@
                 </div>
                 <div>
                     <div class="text-xs text-gray-500 text-right">Utilidad</div>
-                    <div class="text-base font-semibold text-right" [ngClass]="{ 'text-green-600': utility() > 0, 'text-red-600': utility() <= 0 }">{{ utility() | cop }}</div>
+                    <div class="text-base font-semibold text-right" [class.text-green-600]="utility() > 0" [class.text-red-600]="utility() <= 0">{{ utility() | cop }}</div>
                 </div>
             </div>
             <div class="flex justify-between mt-4">

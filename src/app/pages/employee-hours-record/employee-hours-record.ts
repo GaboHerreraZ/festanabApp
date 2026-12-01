@@ -1,44 +1,61 @@
-import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl, FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
+import { finalize, switchMap } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { AccordionModule } from 'primeng/accordion';
 import { ToastModule } from 'primeng/toast';
-import { DialogModule } from 'primeng/dialog';
 import { DatePickerModule } from 'primeng/datepicker';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { apiErrorMessage } from '../../core/http/api-error';
+import { apiErrorMessage } from '@core/http/api-error';
 import { eventStatusLabel, eventStatusSeverity } from '@core/models/event-status';
-import { EventsService } from '../events/events.service';
-import { IEmployeeEvent, IEmployeeEventHour } from '../../core/models/hour';
+import { IEmployeeEvent, IEmployeeEventHour, IHour } from '@core/models/hour';
+import { TableSettings } from '@core/models/table-setting';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
 import { LongDatePipe } from '@shared/pipes/long-date.pipe';
 import { Table } from '@shared/components/table/table';
-import { TableSettings } from '@core/models/table-setting';
+import { FormDialog } from '@shared/components/form-dialog/form-dialog';
+import { FieldError } from '@shared/components/field-error/field-error';
+import { EmptyState } from '@shared/components/empty-state/empty-state';
+import { AccordionToggleIcon } from '@shared/components/accordion-toggle-icon/accordion-toggle-icon';
+import { defaultTimeRange, endOfToday, startBeforeEndValidator } from '@shared/forms/time-range';
+import { EventsService } from '../events/events.service';
 
+/** Hours between two instants, never negative. */
+function diffHours(start: string | Date, end: string | Date): number {
+    if (!start || !end) return 0;
+    return Math.max(0, (new Date(end).getTime() - new Date(start).getTime()) / 3_600_000);
+}
+
+/** Public page (`/employee-hours-record`): an employee looks up their events by cédula and logs hours. */
 @Component({
     selector: 'app-employee-hours-record',
     standalone: true,
-    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, AccordionModule, ToastModule, DialogModule, DatePickerModule, ConfirmDialogModule, LongDatePipe, Table],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, AccordionModule, ToastModule, DatePickerModule, ConfirmDialogModule, LongDatePipe, DecimalPipe, Table, FormDialog, FieldError, EmptyState, AccordionToggleIcon],
     templateUrl: './employee-hours-record.html'
 })
 export class EmployeeHoursRecord {
     private readonly destroyRef = inject(DestroyRef);
-
-    private eventService = inject(EventsService);
+    private readonly eventService = inject(EventsService);
     private readonly notify = inject(NotificationService);
     private readonly confirm = inject(ConfirmService);
-    private fb = inject(FormBuilder);
 
-    cc = signal<string>('');
-    loading = signal<boolean>(false);
-    searched = signal<boolean>(false);
-    events = signal<IEmployeeEvent[]>([]);
-    employeeName = signal<string>('');
-    employeeId = signal<string>('');
+    readonly cc = signal('');
+    readonly loading = signal(false);
+    readonly searched = signal(false);
+    readonly events = signal<IEmployeeEvent[]>([]);
+    readonly employeeName = computed(() => this.events()[0]?.employee ?? '');
+
+    /** Events with the derived total so the template does not sum per change-detection pass. */
+    readonly eventRows = computed(() => this.events().map((ev) => ({ ev, totalHours: ev.hours.reduce((acc, h) => acc + diffHours(h.startTime, h.endTime), 0) })));
+
+    readonly today = endOfToday();
+    readonly getEventStatusLabel = eventStatusLabel;
+    readonly getEventStatusSeverity = eventStatusSeverity;
 
     /** Rows of one event's hours; the event itself travels as the table's parentId. */
     readonly hoursTable: TableSettings<IEmployeeEventHour> = {
@@ -49,31 +66,33 @@ export class EmployeeHoursRecord {
             { field: 'startTime', title: 'Fecha', format: 'shortDate' },
             { field: 'startTime', title: 'Hora Inicio', format: 'time' },
             { field: 'endTime', title: 'Hora Fin', format: 'time' },
-            { field: 'startTime', title: 'Horas', format: 'decimal', sortable: false, value: (h) => this.diffHours(h.startTime, h.endTime) },
+            { field: 'startTime', title: 'Horas', format: 'decimal', sortable: false, value: (h) => diffHours(h.startTime, h.endTime) },
             { field: 'approved', title: 'Estado', type: 'tag', sortable: false },
             { field: 'observations', title: 'Observaciones', sortable: false, value: (h) => h.observations || '—' }
         ],
-        tag: { severity: (h) => this.getHourSeverity(h), label: (h) => this.getHourLabel(h) },
+        tag: {
+            severity: (h) => (h.approved ? 'success' : h.approvedAt ? 'danger' : 'warn'),
+            label: (h) => (h.approved ? 'Aprobada' : h.approvedAt ? 'Rechazada' : 'Pendiente')
+        },
         actions: [
-            { id: 'edit', icon: 'pi pi-pencil', severity: 'secondary', tooltip: 'Editar horas', hide: (h) => !this.canEdit(h), action: (h, ctx) => this.openEdit(this.findEvent(ctx.parentId), h) },
-            { id: 'delete', icon: 'pi pi-trash', severity: 'danger', tooltip: 'Eliminar', hide: (h) => !this.canDelete(h), action: (h) => this.deleteHour(h) }
+            // Rejected hours (observations present) can be corrected; approved ones are frozen.
+            { id: 'edit', icon: 'pi pi-pencil', severity: 'secondary', tooltip: 'Editar horas', hide: (h) => h.approved || !h.observations?.trim(), action: (h, ctx) => this.openEdit(this.findEvent(ctx.parentId), h) },
+            { id: 'delete', icon: 'pi pi-trash', severity: 'danger', tooltip: 'Eliminar', hide: (h) => h.approved, action: (h) => this.deleteHour(h) }
         ]
     };
 
-    hourDialog = false;
-    dialogTitle = 'Agregar Horas';
-    today: Date = (() => {
-        const d = new Date();
-        d.setHours(23, 59, 59, 999);
-        return d;
-    })();
-    selectedEvent: IEmployeeEvent | null = null;
-    editingHourId: string | null = null;
-    form!: FormGroup;
+    readonly hourDialog = signal(false);
+    readonly dialogTitle = signal('Agregar Horas');
+    private selectedEvent: IEmployeeEvent | null = null;
+    private editingHourId: string | null = null;
 
-    constructor() {
-        this.setForm();
-    }
+    readonly form = inject(FormBuilder).nonNullable.group(
+        {
+            startTime: [defaultTimeRange().startTime, Validators.required],
+            endTime: [defaultTimeRange().endTime, Validators.required]
+        },
+        { validators: startBeforeEndValidator }
+    );
 
     search() {
         const value = this.cc().trim();
@@ -85,57 +104,94 @@ export class EmployeeHoursRecord {
         this.loading.set(true);
         this.eventService
             .getEmployeeEventsByCc(value)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-                next: (res) => {
-                    const list = res ?? [];
-                    this.events.set(list);
-                    this.employeeName.set(list[0]?.employee ?? '');
-                    this.employeeId.set(list[0]?.employeeId ?? '');
-                    this.searched.set(true);
+            .pipe(
+                finalize(() => {
                     this.loading.set(false);
-                },
+                    this.searched.set(true);
+                }),
+                takeUntilDestroyed(this.destroyRef)
+            )
+            .subscribe({
+                next: (events) => this.events.set(events ?? []),
                 error: () => {
                     this.events.set([]);
-                    this.searched.set(true);
-                    this.loading.set(false);
                     this.notify.error('No se pudieron cargar los eventos. Verifica tu cédula.');
                 }
             });
     }
 
-    eventTotalHours(ev: IEmployeeEvent): number {
-        return ev.hours.reduce((acc, h) => acc + this.diffHours(h.startTime, h.endTime), 0);
-    }
-
-    diffHours(start: string | Date, end: string | Date): number {
-        if (!start || !end) return 0;
-        const ms = new Date(end).getTime() - new Date(start).getTime();
-        return Math.max(0, ms / (1000 * 60 * 60));
-    }
-
-    getHourSeverity(hour: IEmployeeEventHour): 'success' | 'danger' | 'warn' {
-        if (hour.approved) return 'success';
-        if (!hour.approved && hour.approvedAt) return 'danger';
-        return 'warn';
-    }
-
-    getHourLabel(hour: IEmployeeEventHour): string {
-        if (hour.approved) return 'Aprobada';
-        if (!hour.approved && hour.approvedAt) return 'Rechazada';
-        return 'Pendiente';
-    }
-
-    readonly getEventStatusLabel = eventStatusLabel;
-
-    readonly getEventStatusSeverity = eventStatusSeverity;
-
     openNew(ev: IEmployeeEvent) {
         this.selectedEvent = ev;
         this.editingHourId = null;
-        this.dialogTitle = 'Agregar Horas';
-        this.resetForm(ev);
-        this.hourDialog = true;
+        this.dialogTitle.set('Agregar Horas');
+        this.form.reset(defaultTimeRange());
+        this.hourDialog.set(true);
+    }
+
+    openEdit(ev: IEmployeeEvent, hour: IEmployeeEventHour) {
+        this.selectedEvent = ev;
+        this.editingHourId = hour._id ?? null;
+        this.dialogTitle.set('Editar Horas');
+        this.form.reset({ startTime: new Date(hour.startTime), endTime: new Date(hour.endTime) });
+        this.hourDialog.set(true);
+    }
+
+    deleteHour(hour: IEmployeeEventHour) {
+        if (!hour._id) return;
+
+        this.confirm
+            .delete('este registro de hora')
+            .pipe(
+                switchMap(() => this.eventService.deleteHour(hour._id!)),
+                takeUntilDestroyed(this.destroyRef)
+            )
+            .subscribe({
+                next: () => {
+                    this.notify.success('Registro eliminado correctamente');
+                    this.search();
+                },
+                error: () => this.notify.error('No se pudo eliminar el registro')
+            });
+    }
+
+    save() {
+        const ev = this.selectedEvent;
+        if (!ev || this.form.invalid) {
+            this.form.markAllAsTouched();
+            return;
+        }
+
+        const { startTime, endTime } = this.form.getRawValue();
+        if (this.hasOverlap(ev, startTime, endTime)) {
+            this.notify.error('Las horas registradas se solapan con otro registro del mismo día.');
+            return;
+        }
+
+        const date = new Date(startTime);
+        date.setHours(0, 0, 0, 0);
+
+        const hour = {
+            _id: this.editingHourId ?? undefined,
+            eventId: ev.eventId,
+            employeeId: ev.employeeId,
+            employee: ev.employee,
+            cc: ev.cc,
+            hourPrice: ev.hourPrice ?? 0,
+            date,
+            startTime,
+            endTime
+        } as IHour;
+
+        const isEdit = !!this.editingHourId;
+        const request$ = isEdit ? this.eventService.editHour(hour) : this.eventService.addNewHour(hour);
+        request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: () => {
+                this.notify.success(isEdit ? 'Hora actualizada correctamente' : 'Hora guardada correctamente');
+                this.hourDialog.set(false);
+                this.search();
+            },
+            error: (error: unknown) => this.notify.error(apiErrorMessage(error, 'No se pudo guardar la hora'))
+        });
     }
 
     private findEvent(eventId: string | undefined): IEmployeeEvent {
@@ -144,135 +200,15 @@ export class EmployeeHoursRecord {
         return ev;
     }
 
-    openEdit(ev: IEmployeeEvent, hour: IEmployeeEventHour) {
-        this.selectedEvent = ev;
-        this.editingHourId = hour._id ?? (hour as any).id ?? null;
-        this.dialogTitle = 'Editar Horas';
-        this.form.reset({
-            startTime: hour.startTime ? new Date(hour.startTime) : null,
-            endTime: hour.endTime ? new Date(hour.endTime) : null
-        });
-        this.hourDialog = true;
-    }
+    private hasOverlap(ev: IEmployeeEvent, start: Date, end: Date): boolean {
+        const newStart = start.getTime();
+        const newEnd = end.getTime();
+        if (newStart >= newEnd) return false;
 
-    canEdit(hour: IEmployeeEventHour): boolean {
-        return !hour.approved && !!hour.observations?.trim();
-    }
-
-    canDelete(hour: IEmployeeEventHour): boolean {
-        return !hour.approved;
-    }
-
-    deleteHour(hour: IEmployeeEventHour) {
-        const id = hour._id ?? (hour as any).id;
-        if (!id) return;
-
-        this.confirm.delete('este registro de hora').subscribe(() => {
-            this.eventService
-                .deleteHour(id)
-                .pipe(takeUntilDestroyed(this.destroyRef))
-                .subscribe({
-                    next: () => {
-                        this.notify.success('Registro eliminado correctamente');
-                        this.search();
-                    },
-                    error: () => {
-                        this.notify.error('No se pudo eliminar el registro');
-                    }
-                });
-        });
-    }
-
-    closeDialog() {
-        this.hourDialog = false;
-        this.selectedEvent = null;
-        this.editingHourId = null;
-    }
-
-    save() {
-        if (!this.selectedEvent || this.form.invalid) return;
-
-        const raw = this.form.getRawValue();
-        const ev = this.selectedEvent;
-
-        if (this.hasOverlap(ev, raw.startTime, raw.endTime)) {
-            this.notify.error('Las horas registradas se solapan con otro registro del mismo día.');
-            return;
-        }
-
-        const startDate = raw.startTime ? new Date(raw.startTime) : new Date();
-        const dateOnly = new Date(startDate);
-        dateOnly.setHours(0, 0, 0, 0);
-
-        const payload: any = {
-            eventId: ev.eventId,
-            employeeId: ev.employeeId,
-            employee: ev.employee,
-            cc: ev.cc,
-            hourPrice: ev.hourPrice ?? 0,
-            date: dateOnly,
-            startTime: raw.startTime,
-            endTime: raw.endTime
-        };
-
-        const isEdit = !!this.editingHourId;
-        const request$ = isEdit ? this.eventService.editHour({ ...payload, _id: this.editingHourId } as any) : this.eventService.addNewHour(payload);
-
-        request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: () => {
-                this.notify.success(isEdit ? 'Hora actualizada correctamente' : 'Hora guardada correctamente');
-                this.closeDialog();
-                this.search();
-            },
-            error: (error: unknown) => {
-                this.notify.error(apiErrorMessage(error, 'No se pudo guardar la hora'));
-            }
-        });
-    }
-
-    private setForm() {
-        const start = new Date();
-        start.setHours(6, 0, 0, 0);
-        const end = new Date();
-        end.setHours(7, 0, 0, 0);
-
-        this.form = this.fb.group(
-            {
-                startTime: [start, Validators.required],
-                endTime: [end, Validators.required]
-            },
-            { validators: this.startBeforeEndValidator }
-        );
-    }
-
-    private resetForm(_ev: IEmployeeEvent) {
-        const start = new Date();
-        start.setHours(6, 0, 0, 0);
-        const end = new Date();
-        end.setHours(7, 0, 0, 0);
-        this.form.reset({ startTime: start, endTime: end });
-    }
-
-    private startBeforeEndValidator: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
-        const start = group.get('startTime')?.value;
-        const end = group.get('endTime')?.value;
-        if (!start || !end) return null;
-        return new Date(start).getTime() > new Date(end).getTime() ? { startAfterEnd: true } : null;
-    };
-
-    private hasOverlap(ev: IEmployeeEvent, start: Date | string, end: Date | string): boolean {
-        const newStart = new Date(start).getTime();
-        const newEnd = new Date(end).getTime();
-        if (!newStart || !newEnd || newStart >= newEnd) return false;
-
-        return ev.hours.some((h: IEmployeeEventHour) => {
-            const hourId = h._id ?? (h as any).id;
-            if (this.editingHourId && hourId === this.editingHourId) return false;
-
+        return ev.hours.some((h) => {
+            if (this.editingHourId && h._id === this.editingHourId) return false;
             const existingStart = new Date(h.startTime).getTime();
             const existingEnd = new Date(h.endTime).getTime();
-            if (!existingStart || !existingEnd) return false;
-
             return newStart < existingEnd && existingStart < newEnd;
         });
     }

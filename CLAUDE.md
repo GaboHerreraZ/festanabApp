@@ -149,7 +149,13 @@ factories in `shared/table-settings/`. There are no raw `p-table` usages left; a
   `ngOnDestroy` boilerplate left in pages; don't reintroduce it.
 - Forms are reactive (`FormBuilder`), with `form.markAllAsTouched()` on an invalid submit; the hour
   dialogs share `defaultTimeRange()`, `endOfToday()` and `startBeforeEndValidator` from
-  `shared/forms/time-range.ts`.
+  `shared/forms/time-range.ts`. Dialog forms render inside `<app-form-dialog>` (Cancelar/Guardar footer)
+  and show validation with `<app-field-error>`.
+- Every component is `ChangeDetectionStrategy.OnPush` with `inject()`, signal state (`signal`,
+  `computed`, `input()`, `output()`, `model()`) and `@if`/`@for`/`@let`. Derive per-row values in a
+  `computed` (see `Labour.rows`) instead of calling methods from templates. Import pipes individually
+  (`DatePipe`, `DecimalPipe`); `CommonModule` is not used. Shared markup: `<app-empty-state>`,
+  `<app-accordion-toggle-icon>`, `| fileSize`.
 
 ### Naming conventions
 

@@ -1,13 +1,14 @@
-import { Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmService } from '@core/services/confirm';
+import { AuthService } from '@core/services/auth';
 import { AppMenu } from './app.menu';
-import { AuthService } from '../../core/services/auth';
 
 @Component({
     selector: 'app-sidebar',
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [AppMenu, ButtonModule],
     template: `
         <div class="layout-sidebar flex flex-col h-full">
@@ -22,8 +23,8 @@ import { AuthService } from '../../core/services/auth';
 })
 export class AppSidebar {
     private readonly confirm = inject(ConfirmService);
-    private authService = inject(AuthService);
-    private router = inject(Router);
+    private readonly authService = inject(AuthService);
+    private readonly router = inject(Router);
 
     confirmLogout() {
         this.confirm.confirm('¿Está seguro que desea cerrar sesión?', { header: 'Cerrar Sesión', acceptLabel: 'Sí, cerrar sesión', rejectLabel: 'Cancelar' }).subscribe(async () => {

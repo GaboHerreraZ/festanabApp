@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, switchMap } from 'rxjs';
@@ -20,7 +19,7 @@ import { EventsService } from '../../events.service';
     selector: 'app-customer-quote',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ButtonModule, CommonModule, Table, ToolbarModule],
+    imports: [ButtonModule, Table, ToolbarModule],
     templateUrl: './customer-quote.html'
 })
 export class CustomerQuote {

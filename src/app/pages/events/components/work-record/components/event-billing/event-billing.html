@@ -5,11 +5,7 @@
         <p-accordion-panel [value]="tab._id">
             <p-accordion-header>
                 <ng-template #toggleicon let-active="active">
-                    @if (active) {
-                        <i class="pi pi-minus"></i>
-                    } @else {
-                        <i class="pi pi-plus"></i>
-                    }
+                    <app-accordion-toggle-icon [active]="active" />
                 </ng-template>
 
                 <div class="flex justify-between gap-2 w-full">
@@ -32,23 +28,23 @@
             <p-accordion-content>
                 <div class="billing-content">
                     <div class="mt-2">
-                        <label for="cc" class="block font-bold">Cédula</label>
-                        <input type="text" [value]="tab.cc" [disabled]="true" pInputText id="cc" autofocus fluid />
+                        <span class="block font-bold">Cédula</span>
+                        <span class="block text-lg">{{ tab.cc }}</span>
                     </div>
 
                     <div class="mt-2">
-                        <label for="price" class="block font-bold">Total Horas</label>
-                        <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.totalHours" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                        <span class="block font-bold">Total Horas</span>
+                        <span class="block text-lg">{{ tab.totalHours | cop }}</span>
                     </div>
 
                     <div class="mt-2">
-                        <label for="price" class="block font-bold">Total Servicios</label>
-                        <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.totalServices" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                        <span class="block font-bold">Total Servicios</span>
+                        <span class="block text-lg">{{ tab.totalServices | cop }}</span>
                     </div>
 
                     <div class="mt-2">
-                        <label for="price" class="block font-bold">Auxilio de Transporte</label>
-                        <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.transportAllowance" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                        <span class="block font-bold">Auxilio de Transporte</span>
+                        <span class="block text-lg">{{ tab.transportAllowance | cop }}</span>
                         @let auxDias = (tab.transportDays || 0) + (tab.legacyTransportDays || 0);
                         <small class="text-surface-500">
                             {{ auxDias }} {{ auxDias === 1 ? 'día' : 'días' }}
@@ -59,8 +55,8 @@
                     </div>
 
                     <div class="mt-2">
-                        <label for="price" class="block font-bold">Total a Pagar</label>
-                        <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.grandTotal" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                        <span class="block font-bold">Total a Pagar</span>
+                        <span class="block text-xl font-semibold">{{ tab.grandTotal | cop }}</span>
                     </div>
                 </div>
 
@@ -84,7 +80,7 @@
     }
 </p-accordion>
 
-<p-dialog [(visible)]="receiptDialog" [style]="{ width: '90vw', maxWidth: '480px' }" [breakpoints]="{ '640px': '95vw' }" header="Comprobante de Pago" [modal]="true" (onHide)="closeReceiptDialog()">
+<p-dialog [visible]="receiptDialog()" (visibleChange)="receiptDialog.set($event)" [style]="{ width: '90vw', maxWidth: '480px' }" [breakpoints]="{ '640px': '95vw' }" header="Comprobante de Pago" [modal]="true" (onHide)="closeReceiptDialog()">
     <ng-template #content>
         <div class="mb-4">
             <label class="block font-bold text-sm mb-1">Empleado</label>
@@ -98,7 +94,7 @@
                     <i class="pi pi-paperclip mt-1"></i>
                     <div class="flex-1 min-w-0">
                         <div class="font-semibold text-sm break-all">{{ currentReceipt.fileName }}</div>
-                        <div class="text-xs text-gray-600 mt-1">{{ formatSize(currentReceipt.size) }} · Cargado el {{ currentReceipt.uploadedAt | date: 'longDate' }}</div>
+                        <div class="text-xs text-gray-600 mt-1">{{ currentReceipt.size | fileSize }} · Cargado el {{ currentReceipt.uploadedAt | longDate }}</div>
                     </div>
                     <a [href]="currentReceipt.url" target="_blank" rel="noopener" class="text-sm font-semibold underline">Ver</a>
                 </div>
@@ -114,7 +110,7 @@
             <div class="flex items-center gap-2 mt-3 text-sm">
                 <i class="pi pi-check text-green-700"></i>
                 <span class="font-semibold break-all">{{ picked.name }}</span>
-                <span class="text-gray-600">{{ formatSize(picked.size) }}</span>
+                <span class="text-gray-600">{{ picked.size | fileSize }}</span>
             </div>
         }
 

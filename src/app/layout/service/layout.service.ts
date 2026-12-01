@@ -168,6 +168,10 @@ export class LayoutService {
         });
     }
 
+    toggleDarkTheme() {
+        this.layoutConfig.update((config) => ({ ...config, darkTheme: !config.darkTheme }));
+    }
+
     onMenuToggle() {
         if (this.isOverlay()) {
             this.layoutState.update((prev) => ({ ...prev, overlayMenuActive: !this.layoutState().overlayMenuActive }));

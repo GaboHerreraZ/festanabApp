@@ -1,8 +1,6 @@
 <div class="w-full flex justify-center mt-10 px-4">
     <div class="w-full max-w-4xl space-y-8">
-        @if (billingEmploye(); as billingEmployeeData) {
-            @let receipt = billingEmployeeData.paymentReceipt;
-
+        @if (billing(); as b) {
             <!-- CARD PRINCIPAL -->
             <div class="card flex flex-col md:flex-row items-center md:items-start justify-between w-full gap-6 md:gap-12 p-6 bg-white rounded-xl shadow-md">
                 <img src="assets/images/festanab.png" class="w-40 md:w-60 object-contain order-1 md:order-2" alt="Festanab Logo" />
@@ -12,28 +10,28 @@
 
                     <div class="mb-3">
                         <span class="font-bold text-xl mr-2">Nombre:</span>
-                        <span class="font-medium text-xl">{{ billingEmployeeData.employee }}</span>
+                        <span class="font-medium text-xl">{{ b.employee }}</span>
                     </div>
 
                     <div class="mb-3">
                         <span class="font-bold mr-2 text-xl">Cédula</span>
-                        <span class="font-medium text-xl">{{ billingEmployeeData.cc }}</span>
+                        <span class="font-medium text-xl">{{ b.cc }}</span>
                     </div>
 
                     <div class="mb-3">
                         <span class="font-bold mr-2 text-xl">Evento:</span>
-                        <span class="font-medium text-xl">{{ billingEmployeeData.owner }}</span>
+                        <span class="font-medium text-xl">{{ b.owner }}</span>
                     </div>
 
                     <div class="mb-3">
                         <span class="font-bold mr-2 text-xl">Fecha del Evento:</span>
-                        <span class="font-medium mr-2 text-xl"> {{ billingEmployeeData.date | longDate }} </span>
-                        <span class="font-medium text-xl"> {{ billingEmployeeData.time | date: 'h:mm a' }} </span>
+                        <span class="font-medium mr-2 text-xl"> {{ b.date | longDate }} </span>
+                        <span class="font-medium text-xl"> {{ b.time | date: 'h:mm a' }} </span>
                     </div>
 
                     <div class="mb-3">
                         <span class="font-bold mr-2 text-xl">Locación:</span>
-                        <span class="font-medium text-xl">{{ billingEmployeeData.location }}</span>
+                        <span class="font-medium text-xl">{{ b.location }}</span>
                     </div>
                 </div>
             </div>
@@ -41,21 +39,22 @@
             <!-- HORAS -->
             <p-panel header="Horas Trabajadas" [toggleable]="true" class="text-2xl font-bold w-full">
                 <div class="text-base mt-4">
-                    <app-table [settings]="tableSettingsHours" [title]="'Registro de Horas'" [data]="billingEmployeeData.hours" />
+                    <app-table [settings]="tableSettingsHours" [title]="'Registro de Horas'" [data]="b.hours" />
                 </div>
             </p-panel>
 
             <!-- SERVICIOS -->
-            @if (billingEmployeeData.services && billingEmployeeData.services.length > 0) {
+            @if (b.services.length) {
                 <p-panel header="Servicios Prestados" [toggleable]="true" class="text-2xl font-bold w-full">
                     <div class="text-base mt-4">
-                        <app-table [settings]="tableSettingsServices" [title]="'Registro de Servicios'" [data]="billingEmployeeData.services" />
+                        <app-table [settings]="tableSettingsServices" [title]="'Registro de Servicios'" [data]="b.services" />
                     </div>
                 </p-panel>
             }
 
             <!-- AUXILIO DE TRANSPORTE -->
-            @let auxDias = (billingEmployeeData.transportDays || 0) + (billingEmployeeData.legacyTransportDays || 0); @let auxLegacy = billingEmployeeData.legacyTransportDays || 0;
+            @let auxDias = (b.transportDays || 0) + (b.legacyTransportDays || 0);
+            @let auxLegacy = b.legacyTransportDays || 0;
             @if (auxDias > 0) {
                 <div class="card mt-8 p-6 bg-white rounded-xl shadow-md flex flex-wrap items-center justify-between gap-2">
                     <div>
@@ -65,14 +64,14 @@
                             <span class="block text-sm text-surface-500">{{ auxLegacy }} {{ auxLegacy === 1 ? 'día ya incluido' : 'días ya incluidos' }} en el total de las horas</span>
                         }
                     </div>
-                    <label class="font-bold text-2xl"> {{ billingEmployeeData.transportAllowance | cop }} </label>
+                    <label class="font-bold text-2xl"> {{ b.transportAllowance | cop }} </label>
                 </div>
             }
 
             <!-- TOTAL -->
             <div class="card mt-8 p-6 text-center bg-white rounded-xl shadow-md">
                 <h2 class="text-2xl mb-2">Total a Pagar</h2>
-                <label class="font-bold text-4xl"> {{ billingEmployeeData.grandTotal | cop }} </label>
+                <label class="font-bold text-4xl"> {{ b.grandTotal | cop }} </label>
             </div>
 
             <!-- COMPROBANTE DE TRANSFERENCIA -->
@@ -82,8 +81,8 @@
                     <h2 class="text-xl font-bold">Comprobante de Transferencia</h2>
                 </div>
 
-                @if (receipt) {
-                    @if (isImageReceipt(receipt)) {
+                @if (b.receipt; as receipt) {
+                    @if (receipt.isImage) {
                         <p-image [src]="receipt.url" [alt]="receipt.fileName" width="320" [preview]="true" />
                     } @else {
                         <div class="flex items-center gap-3 border border-gray-200 rounded-lg p-4">
@@ -92,14 +91,14 @@
                         </div>
                     }
 
-                    <div class="text-sm text-gray-600 mt-3">Cargado el {{ receipt.uploadedAt | date: "d 'de' MMMM 'de' y, h:mm a" : 'es' }}</div>
+                    <div class="text-sm text-gray-600 mt-3">Cargado el {{ receipt.uploadedAt | date: "d 'de' MMMM 'de' y, h:mm a" }}</div>
 
                     <div class="flex flex-wrap gap-3 mt-4">
                         <a [href]="receipt.url" target="_blank" rel="noopener" class="inline-flex items-center gap-2 bg-black text-white no-underline rounded-lg px-4 py-3 text-sm font-semibold">
                             <i class="pi pi-external-link"></i>
                             Ver comprobante
                         </a>
-                        <a [href]="downloadUrl(receipt)" class="inline-flex items-center gap-2 border border-gray-300 text-gray-900 no-underline rounded-lg px-4 py-3 text-sm font-semibold">
+                        <a [href]="receipt.downloadUrl" class="inline-flex items-center gap-2 border border-gray-300 text-gray-900 no-underline rounded-lg px-4 py-3 text-sm font-semibold">
                             <i class="pi pi-download"></i>
                             Descargar
                         </a>

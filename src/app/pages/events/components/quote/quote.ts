@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, switchMap } from 'rxjs';
@@ -26,7 +25,7 @@ const EMPTY_DETAIL: EventDetail = { _id: '', eventId: '', section: [] };
     selector: 'app-quote',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, FormsModule, Table, ButtonModule, TextareaModule, ToolbarModule, SelectModule, QuoteItemDialog],
+    imports: [FormsModule, Table, ButtonModule, TextareaModule, ToolbarModule, SelectModule, QuoteItemDialog],
     templateUrl: './quote.html'
 })
 export class Quote {

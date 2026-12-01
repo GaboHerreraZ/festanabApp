@@ -1,20 +1,22 @@
-import { Component, OnDestroy, Renderer2, ViewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, Renderer2 } from '@angular/core';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
-import { filter, Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { filter } from 'rxjs';
+import { ToastModule } from 'primeng/toast';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { AppTopbar } from './app.topbar';
 import { AppSidebar } from './app.sidebar';
 import { AppFooter } from './app.footer';
 import { LayoutService } from '../service/layout.service';
-import { ToastModule } from 'primeng/toast';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
 
+/** Authenticated shell: topbar, sidebar, footer, and the single toast / confirm hosts. */
 @Component({
     selector: 'app-layout',
     standalone: true,
-    imports: [CommonModule, AppTopbar, AppSidebar, RouterModule, AppFooter, ToastModule, ConfirmDialogModule],
-    template: `<div class="layout-wrapper" [ngClass]="containerClass">
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [AppTopbar, AppSidebar, RouterModule, AppFooter, ToastModule, ConfirmDialogModule],
+    template: `
+        <div class="layout-wrapper" [class]="containerClass()">
             <app-topbar></app-topbar>
             <app-sidebar></app-sidebar>
             <div class="layout-main-container">
@@ -26,34 +28,37 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
             <div class="layout-mask animate-fadein"></div>
         </div>
         <p-toast />
-        <p-confirmdialog [style]="{ width: '450px' }" />`
+        <p-confirmdialog [style]="{ width: '450px' }" />
+    `
 })
-export class AppLayout implements OnDestroy {
-    overlayMenuOpenSubscription: Subscription;
+export class AppLayout {
+    private readonly layoutService = inject(LayoutService);
+    private readonly renderer = inject(Renderer2);
+    private readonly router = inject(Router);
+    private readonly destroyRef = inject(DestroyRef);
 
-    menuOutsideClickListener: any;
+    private menuOutsideClickListener: (() => void) | null = null;
 
-    @ViewChild(AppSidebar) appSidebar!: AppSidebar;
+    readonly containerClass = computed(() => {
+        const config = this.layoutService.layoutConfig();
+        const state = this.layoutService.layoutState();
+        return {
+            'layout-wrapper': true,
+            'layout-overlay': config.menuMode === 'overlay',
+            'layout-static': config.menuMode === 'static',
+            'layout-static-inactive': !!state.staticMenuDesktopInactive && config.menuMode === 'static',
+            'layout-overlay-active': !!state.overlayMenuActive,
+            'layout-mobile-active': !!state.staticMenuMobileActive
+        };
+    });
 
-    @ViewChild(AppTopbar) appTopBar!: AppTopbar;
+    constructor() {
+        this.layoutService.overlayOpen$.pipe(takeUntilDestroyed()).subscribe(() => {
+            this.menuOutsideClickListener ??= this.renderer.listen('document', 'click', (event: MouseEvent) => {
+                if (this.isOutsideClicked(event)) this.hideMenu();
+            });
 
-    constructor(
-        public layoutService: LayoutService,
-        public renderer: Renderer2,
-        public router: Router
-    ) {
-        this.overlayMenuOpenSubscription = this.layoutService.overlayOpen$.subscribe(() => {
-            if (!this.menuOutsideClickListener) {
-                this.menuOutsideClickListener = this.renderer.listen('document', 'click', (event) => {
-                    if (this.isOutsideClicked(event)) {
-                        this.hideMenu();
-                    }
-                });
-            }
-
-            if (this.layoutService.layoutState().staticMenuMobileActive) {
-                this.blockBodyScroll();
-            }
+            if (this.layoutService.layoutState().staticMenuMobileActive) document.body.classList.add('blocked-scroll');
         });
 
         this.router.events
@@ -61,61 +66,23 @@ export class AppLayout implements OnDestroy {
                 filter((event) => event instanceof NavigationEnd),
                 takeUntilDestroyed()
             )
-            .subscribe(() => {
-                this.hideMenu();
-            });
+            .subscribe(() => this.hideMenu());
+
+        this.destroyRef.onDestroy(() => this.menuOutsideClickListener?.());
     }
 
-    isOutsideClicked(event: MouseEvent) {
+    private isOutsideClicked(event: MouseEvent) {
         const sidebarEl = document.querySelector('.layout-sidebar');
         const topbarEl = document.querySelector('.layout-menu-button');
-        const eventTarget = event.target as Node;
+        const target = event.target as Node;
 
-        return !(sidebarEl?.isSameNode(eventTarget) || sidebarEl?.contains(eventTarget) || topbarEl?.isSameNode(eventTarget) || topbarEl?.contains(eventTarget));
+        return !(sidebarEl?.isSameNode(target) || sidebarEl?.contains(target) || topbarEl?.isSameNode(target) || topbarEl?.contains(target));
     }
 
-    hideMenu() {
+    private hideMenu() {
         this.layoutService.layoutState.update((prev) => ({ ...prev, overlayMenuActive: false, staticMenuMobileActive: false, menuHoverActive: false }));
-        if (this.menuOutsideClickListener) {
-            this.menuOutsideClickListener();
-            this.menuOutsideClickListener = null;
-        }
-        this.unblockBodyScroll();
-    }
-
-    blockBodyScroll(): void {
-        if (document.body.classList) {
-            document.body.classList.add('blocked-scroll');
-        } else {
-            document.body.className += ' blocked-scroll';
-        }
-    }
-
-    unblockBodyScroll(): void {
-        if (document.body.classList) {
-            document.body.classList.remove('blocked-scroll');
-        } else {
-            document.body.className = document.body.className.replace(new RegExp('(^|\\b)' + 'blocked-scroll'.split(' ').join('|') + '(\\b|$)', 'gi'), ' ');
-        }
-    }
-
-    get containerClass() {
-        return {
-            'layout-overlay': this.layoutService.layoutConfig().menuMode === 'overlay',
-            'layout-static': this.layoutService.layoutConfig().menuMode === 'static',
-            'layout-static-inactive': this.layoutService.layoutState().staticMenuDesktopInactive && this.layoutService.layoutConfig().menuMode === 'static',
-            'layout-overlay-active': this.layoutService.layoutState().overlayMenuActive,
-            'layout-mobile-active': this.layoutService.layoutState().staticMenuMobileActive
-        };
-    }
-
-    ngOnDestroy() {
-        if (this.overlayMenuOpenSubscription) {
-            this.overlayMenuOpenSubscription.unsubscribe();
-        }
-
-        if (this.menuOutsideClickListener) {
-            this.menuOutsideClickListener();
-        }
+        this.menuOutsideClickListener?.();
+        this.menuOutsideClickListener = null;
+        document.body.classList.remove('blocked-scroll');
     }
 }

@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { map, Subject, switchMap } from 'rxjs';
@@ -14,6 +13,7 @@ import { apiErrorMessage } from '@core/http/api-error';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
 import { refreshable } from '@shared/utils/refreshable';
+import { EmptyState } from '@shared/components/empty-state/empty-state';
 import { EventsService } from '../../../../events.service';
 
 /** Staff tab: which employees are assigned to the event. */
@@ -21,7 +21,7 @@ import { EventsService } from '../../../../events.service';
     selector: 'app-event-staff',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, FormsModule, ButtonModule, AutoCompleteModule, Table, ToolbarModule],
+    imports: [FormsModule, ButtonModule, AutoCompleteModule, Table, ToolbarModule, EmptyState],
     templateUrl: './event-staff.html'
 })
 export class EventStaff {

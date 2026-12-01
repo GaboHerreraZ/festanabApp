@@ -1,5 +1,4 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, model, output, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { debounceTime, distinctUntilChanged, of, Subject, switchMap } from 'rxjs';
@@ -23,7 +22,7 @@ const EMPTY_ITEM: Item = { _id: '', name: '', description: '', quantity: 1, rent
     selector: 'app-quote-item-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, ReactiveFormsModule, DialogModule, ButtonModule, AutoCompleteModule, InputNumberModule, RadioButtonModule, CheckboxModule, TextareaModule],
+    imports: [ReactiveFormsModule, DialogModule, ButtonModule, AutoCompleteModule, InputNumberModule, RadioButtonModule, CheckboxModule, TextareaModule],
     templateUrl: './quote-item-dialog.html'
 })
 export class QuoteItemDialog {

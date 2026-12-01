@@ -21,7 +21,7 @@
     </div>
 
     @if (searched() && !loading()) {
-        @if (events().length) {
+        @if (eventRows().length) {
             <div class="card w-full">
                 <div class="flex items-center gap-3 mb-5">
                     <i class="pi pi-calendar text-black text-4xl"></i>
@@ -34,15 +34,12 @@
                 </div>
 
                 <p-accordion>
-                    @for (ev of events(); track ev.eventId) {
+                    @for (row of eventRows(); track row.ev.eventId) {
+                        @let ev = row.ev;
                         <p-accordion-panel [value]="ev.eventId">
                             <p-accordion-header>
                                 <ng-template #toggleicon let-active="active">
-                                    @if (active) {
-                                        <i class="pi pi-minus"></i>
-                                    } @else {
-                                        <i class="pi pi-plus"></i>
-                                    }
+                                    <app-accordion-toggle-icon [active]="active" />
                                 </ng-template>
 
                                 <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-3 w-full">
@@ -54,7 +51,7 @@
                                     <div class="flex flex-wrap items-center justify-start md:justify-end gap-2 md:gap-3 md:mr-4">
                                         <div class="flex items-center gap-1 whitespace-nowrap">
                                             <span class="text-xs uppercase text-gray-500">Total Horas:</span>
-                                            <span class="font-semibold text-gray-900">{{ eventTotalHours(ev) | number: '1.0-2' }}</span>
+                                            <span class="font-semibold text-gray-900">{{ row.totalHours | number: '1.0-2' }}</span>
                                         </div>
                                         <p-button icon="pi pi-plus" label="Agregar Horas" severity="secondary" size="small" (click)="openNew(ev); $event.stopPropagation()" />
                                     </div>
@@ -81,57 +78,39 @@
                 </p-accordion>
             </div>
         } @else {
-            <div class="relative overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 via-sky-50 to-white shadow-sm p-8">
-                <div class="absolute -top-12 -right-12 w-40 h-40 rounded-full bg-blue-200/40 blur-2xl"></div>
-                <div class="absolute -bottom-16 -left-10 w-48 h-48 rounded-full bg-sky-200/40 blur-2xl"></div>
-
-                <div class="relative flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
-                    <div class="flex items-center justify-center w-14 h-14 rounded-full bg-blue-100 border border-blue-200 shrink-0">
-                        <i class="pi pi-info-circle text-blue-600 text-2xl"></i>
-                    </div>
-                    <div class="flex flex-col">
-                        <h3 class="font-semibold text-lg text-blue-900">Sin eventos</h3>
-                        <p class="text-blue-800/80 mt-1">No se encontraron eventos asociados a esta cédula.</p>
-                    </div>
-                </div>
-            </div>
+            <app-empty-state title="Sin eventos" message="No se encontraron eventos asociados a esta cédula." />
         }
     }
 </div>
 
-<p-dialog [(visible)]="hourDialog" [style]="{ width: '90vw', maxWidth: '480px' }" [breakpoints]="{ '640px': '95vw' }" [header]="dialogTitle" [modal]="true" (onHide)="closeDialog()">
-    <ng-template #content>
-        <form [formGroup]="form" class="flex flex-col gap-4">
-            <div class="grid grid-cols-12 gap-4">
-                <div class="col-span-12 md:col-span-6">
-                    <label for="startTime" class="block font-bold mb-2">Hora Inicio</label>
-                    <p-datepicker class="w-full" formControlName="startTime" [appendTo]="'body'" [showTime]="true" hourFormat="12" dateFormat="dd M yy" [stepMinute]="15" [maxDate]="today" [iconDisplay]="'input'" [showIcon]="true" inputId="startTime">
-                        <ng-template #inputicon let-clickCallBack="clickCallBack">
-                            <i class="pi pi-clock" (click)="clickCallBack($event)"></i>
-                        </ng-template>
-                    </p-datepicker>
-                    <small class="text-red-500" *ngIf="form.get('startTime')?.touched && form.get('startTime')?.hasError('required')">Hora de Inicio requerida.</small>
-                </div>
-
-                <div class="col-span-12 md:col-span-6">
-                    <label for="endTime" class="block font-bold mb-2">Hora Fin</label>
-                    <p-datepicker class="w-full" formControlName="endTime" [appendTo]="'body'" [showTime]="true" hourFormat="12" dateFormat="dd M yy" [stepMinute]="15" [maxDate]="today" [iconDisplay]="'input'" [showIcon]="true" inputId="endTime">
-                        <ng-template #inputicon let-clickCallBack="clickCallBack">
-                            <i class="pi pi-clock" (click)="clickCallBack($event)"></i>
-                        </ng-template>
-                    </p-datepicker>
-                    <small class="text-red-500" *ngIf="form.get('endTime')?.touched && form.get('endTime')?.hasError('required')">Hora Fin requerida.</small>
-                    <small class="text-red-500" *ngIf="form?.errors?.['startAfterEnd'] && form?.touched">Hora Fin debe ser mayor a la hora de inicio.</small>
-                </div>
+<app-form-dialog [(visible)]="hourDialog" [header]="dialogTitle()" [form]="form" width="min(90vw, 480px)" (save)="save()">
+    <form [formGroup]="form" class="flex flex-col gap-4">
+        <div class="grid grid-cols-12 gap-4">
+            <div class="col-span-12 md:col-span-6">
+                <label for="startTime" class="block font-bold mb-2">Hora Inicio</label>
+                <p-datepicker class="w-full" formControlName="startTime" [appendTo]="'body'" [showTime]="true" hourFormat="12" dateFormat="dd M yy" [stepMinute]="15" [maxDate]="today" [iconDisplay]="'input'" [showIcon]="true" inputId="startTime">
+                    <ng-template #inputicon let-clickCallBack="clickCallBack">
+                        <i class="pi pi-clock" (click)="clickCallBack($event)"></i>
+                    </ng-template>
+                </p-datepicker>
+                <app-field-error [control]="form.controls.startTime" message="Hora de Inicio requerida." />
             </div>
-        </form>
-    </ng-template>
 
-    <ng-template #footer>
-        <p-button label="Cancelar" icon="pi pi-times" text (click)="closeDialog()" />
-        <p-button label="Guardar" icon="pi pi-check" (click)="save()" [disabled]="form.invalid" />
-    </ng-template>
-</p-dialog>
+            <div class="col-span-12 md:col-span-6">
+                <label for="endTime" class="block font-bold mb-2">Hora Fin</label>
+                <p-datepicker class="w-full" formControlName="endTime" [appendTo]="'body'" [showTime]="true" hourFormat="12" dateFormat="dd M yy" [stepMinute]="15" [maxDate]="today" [iconDisplay]="'input'" [showIcon]="true" inputId="endTime">
+                    <ng-template #inputicon let-clickCallBack="clickCallBack">
+                        <i class="pi pi-clock" (click)="clickCallBack($event)"></i>
+                    </ng-template>
+                </p-datepicker>
+                <app-field-error [control]="form.controls.endTime" message="Hora Fin requerida." />
+                @if (form.errors?.['startAfterEnd'] && form.touched) {
+                    <small class="text-red-500">Hora Fin debe ser mayor a la hora de inicio.</small>
+                }
+            </div>
+        </div>
+    </form>
+</app-form-dialog>
 
 <p-toast />
 <p-confirmdialog [style]="{ width: '450px' }" />

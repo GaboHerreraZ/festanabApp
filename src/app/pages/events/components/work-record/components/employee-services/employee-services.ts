@@ -1,11 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Subject, switchMap } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
-import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { ToolbarModule } from 'primeng/toolbar';
 import { AutoCompleteCompleteEvent, AutoCompleteModule, AutoCompleteSelectEvent } from 'primeng/autocomplete';
@@ -21,6 +19,8 @@ import { apiErrorMessage } from '@core/http/api-error';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
 import { refreshable } from '@shared/utils/refreshable';
+import { FormDialog } from '@shared/components/form-dialog/form-dialog';
+import { FieldError } from '@shared/components/field-error/field-error';
 import { ServiceCatalogService } from '../../../../../settings/service-catalog.service';
 import { EventsService } from '../../../../events.service';
 
@@ -29,7 +29,7 @@ import { EventsService } from '../../../../events.service';
     selector: 'app-employee-services',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, AutoCompleteModule, SelectModule, Table, DatePickerModule, InputTextModule, DialogModule, ToolbarModule, InputNumberModule, TextareaModule],
+    imports: [FormsModule, ReactiveFormsModule, ButtonModule, AutoCompleteModule, SelectModule, Table, DatePickerModule, InputTextModule, ToolbarModule, InputNumberModule, TextareaModule, FormDialog, FieldError],
     templateUrl: './employee-services.html'
 })
 export class EmployeeServices {

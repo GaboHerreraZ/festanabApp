@@ -1,11 +1,9 @@
-import { Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
-import { CheckboxModule } from 'primeng/checkbox';
 import { InputTextModule } from 'primeng/inputtext';
 import { PasswordModule } from 'primeng/password';
-import { RippleModule } from 'primeng/ripple';
 import { AppFloatingConfigurator } from '../../layout/component/app.floatingconfigurator';
 import { AuthService } from '../../core/services/auth';
 import { ToastModule } from 'primeng/toast';
@@ -14,7 +12,8 @@ import { NotificationService } from '@core/services/notification';
 @Component({
     selector: 'app-login',
     standalone: true,
-    imports: [ButtonModule, CheckboxModule, InputTextModule, PasswordModule, FormsModule, RouterModule, RippleModule, AppFloatingConfigurator, ToastModule],
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [ButtonModule, InputTextModule, PasswordModule, FormsModule, RouterModule, AppFloatingConfigurator, ToastModule],
     template: `
         <app-floating-configurator />
         <p-toast />
@@ -44,16 +43,15 @@ import { NotificationService } from '@core/services/notification';
     `
 })
 export class Login {
-    email: string = '';
+    email = '';
 
-    password: string = '';
+    password = '';
 
     loading = signal(false);
 
-    authService = inject(AuthService);
+    private readonly authService = inject(AuthService);
     private readonly notify = inject(NotificationService);
-
-    router = inject(Router);
+    private readonly router = inject(Router);
 
     async signIn() {
         if (this.loading()) return;

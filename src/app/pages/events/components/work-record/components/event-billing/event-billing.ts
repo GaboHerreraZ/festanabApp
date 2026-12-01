@@ -3,11 +3,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EventsService } from '../../../../events.service';
 import { merge, Subject, switchMap } from 'rxjs';
 import { refreshable } from '@shared/utils/refreshable';
-import { CommonModule } from '@angular/common';
 import { AccordionModule } from 'primeng/accordion';
-import { InputTextModule } from 'primeng/inputtext';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { FormsModule } from '@angular/forms';
+import { CopPipe } from '@shared/pipes/cop.pipe';
+import { LongDatePipe } from '@shared/pipes/long-date.pipe';
+import { FileSizePipe } from '@shared/pipes/file-size.pipe';
+import { AccordionToggleIcon } from '@shared/components/accordion-toggle-icon/accordion-toggle-icon';
 import { hoursTableSettings } from '@shared/table-settings/hours-table';
 import { servicesTableSettings } from '@shared/table-settings/services-table';
 import { Table } from '../../../../../../shared/components/table/table';
@@ -33,7 +33,7 @@ const MAX_RECEIPT_BYTES = 3 * 1024 * 1024;
     styleUrls: ['./event-billing.scss'],
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, AccordionModule, InputTextModule, InputNumberModule, FormsModule, Table, ButtonModule, TooltipModule, DialogModule]
+    imports: [AccordionModule, Table, ButtonModule, TooltipModule, DialogModule, CopPipe, LongDatePipe, FileSizePipe, AccordionToggleIcon]
 })
 export class EventBilling {
     private readonly destroyRef = inject(DestroyRef);
@@ -97,11 +97,6 @@ export class EventBilling {
         }
 
         this.selectedFile.set(file);
-    }
-
-    formatSize(bytes: number) {
-        if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-        return `${Math.round(bytes / 1024)} KB`;
     }
 
     saveReceipt() {

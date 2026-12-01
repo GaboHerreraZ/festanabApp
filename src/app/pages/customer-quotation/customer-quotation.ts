@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import { ActivatedRoute } from '@angular/router';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -22,7 +22,7 @@ interface QuotationSection {
     selector: 'app-customer-quotation',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [CommonModule, PanelModule, DividerModule, ImageModule, CopPipe, LongDatePipe],
+    imports: [DatePipe, PanelModule, DividerModule, ImageModule, CopPipe, LongDatePipe],
     templateUrl: './customer-quotation.html'
 })
 export class CustomerQuotation {

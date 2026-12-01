@@ -1,7 +1,5 @@
 @let lModules = modules();
 
-<p-toast />
-
 <div class="card">
     <div class="font-semibold text-xl mb-4">Módulos</div>
     <p-toolbar styleClass="mb-6">
@@ -30,5 +28,3 @@
         <p-button label="Guardar" icon="pi pi-check" (click)="saveModule()" [disabled]="form.invalid" />
     </ng-template>
 </p-dialog>
-
-<p-confirmdialog [style]="{ width: '450px' }" />

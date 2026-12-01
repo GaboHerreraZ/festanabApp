@@ -8,11 +8,12 @@ import { SkeletonModule } from 'primeng/skeleton';
 import { Subject, takeUntil } from 'rxjs';
 import { DashboardCards, DashboardChart } from '../../core/models/dashboard';
 import { DashboardService } from './dashboard.service';
+import { CopPipe } from '@shared/pipes/cop.pipe';
 
 @Component({
     selector: 'app-dashboard',
     standalone: true,
-    imports: [CommonModule, FormsModule, ButtonModule, ChartModule, SelectModule, SkeletonModule],
+    imports: [CommonModule, FormsModule, ButtonModule, ChartModule, SelectModule, SkeletonModule, CopPipe],
     templateUrl: './dashboard.html'
 })
 export class Dashboard implements OnInit, OnDestroy {

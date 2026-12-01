@@ -7,10 +7,12 @@ import { PanelModule } from 'primeng/panel';
 import { DividerModule } from 'primeng/divider';
 import { DomSanitizer } from '@angular/platform-browser';
 import { ImageModule } from 'primeng/image';
+import { CopPipe } from '@shared/pipes/cop.pipe';
+import { LongDatePipe } from '@shared/pipes/long-date.pipe';
 
 @Component({
     selector: 'app-customer-quotation',
-    imports: [CommonModule, PanelModule, DividerModule, ImageModule],
+    imports: [CommonModule, PanelModule, DividerModule, ImageModule, CopPipe, LongDatePipe],
     standalone: true,
     templateUrl: './customer-quotation.html'
 })

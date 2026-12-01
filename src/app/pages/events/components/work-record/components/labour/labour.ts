@@ -1,12 +1,9 @@
 import { Component, computed, inject, input, OnDestroy } from '@angular/core';
 import { AbstractControl, FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
-import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DatePickerModule } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
 import { AccordionModule } from 'primeng/accordion';
 import { IEmployeeHours, IHour } from '../../../../../../core/models/hour';
@@ -22,29 +19,15 @@ import { TextareaModule } from 'primeng/textarea';
 import { CommonModule } from '@angular/common';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { EmployeeHours } from './components/employee-hours/employee-hours';
+import { NotificationService } from '@core/services/notification';
+import { ConfirmService } from '@core/services/confirm';
+import { CopPipe } from '@shared/pipes/cop.pipe';
 
 @Component({
     selector: 'app-labour',
-    imports: [
-        ButtonModule,
-        AutoCompleteModule,
-        FormsModule,
-        CommonModule,
-        DatePickerModule,
-        InputTextModule,
-        DialogModule,
-        ToastModule,
-        ConfirmDialogModule,
-        ToolbarModule,
-        AccordionModule,
-        InputNumberModule,
-        TextareaModule,
-        ReactiveFormsModule,
-        EmployeeHours
-    ],
+    imports: [ButtonModule, AutoCompleteModule, FormsModule, CommonModule, DatePickerModule, InputTextModule, DialogModule, ToolbarModule, AccordionModule, InputNumberModule, TextareaModule, ReactiveFormsModule, EmployeeHours, CopPipe],
     templateUrl: './labour.html',
-    standalone: true,
-    providers: [MessageService, ConfirmationService]
+    standalone: true
 })
 export class Labour implements OnDestroy {
     refresh$ = new BehaviorSubject<void>(undefined);
@@ -55,11 +38,11 @@ export class Labour implements OnDestroy {
 
     eventService = inject(EventsService);
 
-    messageService = inject(MessageService);
+    private readonly notify = inject(NotificationService);
 
     employeeService = inject(EmployeeService);
 
-    confirmationService = inject(ConfirmationService);
+    private readonly confirm = inject(ConfirmService);
 
     detailTitle: string = '';
 
@@ -183,45 +166,28 @@ export class Labour implements OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: () => {
-                    this.messageService.add({
-                        severity: 'success',
-                        summary: 'Éxito',
-                        detail: approved ? 'Hora aprobada correctamente' : 'Hora rechazada correctamente',
-                        life: 3000
-                    });
+                    this.notify.success(approved ? 'Hora aprobada correctamente' : 'Hora rechazada correctamente');
                     if (!approved) this.closeRejectDialog();
                     this.refresh$.next();
                 },
                 error: (error: unknown) => {
-                    this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'No se pudo actualizar el estado'), life: 3000 });
+                    this.notify.error(apiErrorMessage(error, 'No se pudo actualizar el estado'));
                 }
             });
     }
 
     deleteItem(item: IHour, emp: IEmployeeHours) {
-        this.confirmationService.confirm({
-            message: '¿Está seguro de eliminar el registro de hora ' + emp.employee + '?',
-            header: 'Confirmar',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí',
-            rejectLabel: 'No',
-            accept: () => {
-                this.eventService
-                    .deleteHour(item._id)
-                    .pipe(takeUntil(this.destroy$))
-                    .subscribe({
-                        next: () => {
-                            this.messageService.add({
-                                severity: 'success',
-                                summary: 'Successful',
-                                detail: 'Registro eliminado correctamente',
-                                life: 3000
-                            });
+        this.confirm.delete(`el registro de hora de ${emp.employee}`).subscribe(() => {
+            this.eventService
+                .deleteHour(item._id)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: () => {
+                        this.notify.success('Registro eliminado correctamente');
 
-                            this.refresh$.next();
-                        }
-                    });
-            }
+                        this.refresh$.next();
+                    }
+                });
         });
     }
 
@@ -248,13 +214,13 @@ export class Labour implements OnDestroy {
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
                     next: () => {
-                        this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Hora guardada correctamente', life: 3000 });
+                        this.notify.success('Hora guardada correctamente');
                         this.timeDialog = false;
                         this.resetForm();
                         this.refresh$.next();
                     },
                     error: (error: unknown) => {
-                        this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'No se pudo guardar la hora'), life: 3000 });
+                        this.notify.error(apiErrorMessage(error, 'No se pudo guardar la hora'));
                     }
                 });
 
@@ -266,7 +232,7 @@ export class Labour implements OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: () => {
-                    this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Hora actualizada correctamente', life: 3000 });
+                    this.notify.success('Hora actualizada correctamente');
                     this.refresh$.next();
                     this.timeDialog = false;
                     this.resetForm();

@@ -1,7 +1,5 @@
 @let lEmployees = employeesList();
 
-<p-toast />
-
 <div class="card">
     <div class="font-semibold text-xl mb-4">Empleados</div>
     <p-toolbar styleClass="mb-6">
@@ -42,4 +40,3 @@
         <p-button label="Guardar" icon="pi pi-check" (click)="saveEmployee()" [disabled]="form.invalid" />
     </ng-template>
 </p-dialog>
-<p-confirmdialog [style]="{ width: '450px' }" />

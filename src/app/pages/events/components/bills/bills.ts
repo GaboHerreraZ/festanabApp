@@ -1,12 +1,9 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, effect, inject, OnInit, Signal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
 import { FooterValues, TableSettings } from '../../../../core/models/table-setting';
 import { Bill } from '../../../../core/models/bill';
@@ -18,13 +15,14 @@ import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 import { CheckboxModule } from 'primeng/checkbox';
 import { EventsService } from '../../events.service';
+import { NotificationService } from '@core/services/notification';
+import { ConfirmService } from '@core/services/confirm';
 
 @Component({
     selector: 'app-bills',
-    imports: [ButtonModule, FormsModule, Table, CheckboxModule, CommonModule, InputTextModule, TextareaModule, SelectModule, DatePickerModule, DialogModule, ToastModule, InputNumberModule, ConfirmDialogModule, ToolbarModule],
+    imports: [ButtonModule, FormsModule, Table, CheckboxModule, CommonModule, InputTextModule, TextareaModule, SelectModule, DatePickerModule, DialogModule, InputNumberModule, ToolbarModule],
     standalone: true,
-    templateUrl: './bills.html',
-    providers: [MessageService, ConfirmationService]
+    templateUrl: './bills.html'
 })
 export class Bills implements OnInit {
     submitted: boolean = false;
@@ -181,8 +179,8 @@ export class Bills implements OnInit {
     activeRoute = inject(ActivatedRoute);
     eventService = inject(EventsService);
 
-    messageService = inject(MessageService);
-    confirmationService = inject(ConfirmationService);
+    private readonly notify = inject(NotificationService);
+    private readonly confirm = inject(ConfirmService);
 
     constructor() {
         effect(() => {
@@ -206,31 +204,19 @@ export class Bills implements OnInit {
     }
 
     deleteItem(item: Bill) {
-        this.confirmationService.confirm({
-            message: '¿Está seguro de eliminar el gasto: ' + item.name + '?',
-            header: 'Confirmar',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí',
-            rejectLabel: 'No',
-            accept: () => {
-                this.eventService.deleteBill(item._id).subscribe({
-                    next: (billDeleted) => {
-                        this.bills.update((bills: Bill[]) => {
-                            return bills.filter((bill) => bill._id !== billDeleted._id);
-                        });
+        this.confirm.delete('el gasto', item.name).subscribe(() => {
+            this.eventService.deleteBill(item._id).subscribe({
+                next: (billDeleted) => {
+                    this.bills.update((bills: Bill[]) => {
+                        return bills.filter((bill) => bill._id !== billDeleted._id);
+                    });
 
-                        this.messageService.add({
-                            severity: 'success',
-                            summary: 'Successful',
-                            detail: 'Item eliminado correctamente',
-                            life: 3000
-                        });
+                    this.notify.success('Item eliminado correctamente');
 
-                        this.eventService.eventId$.set('');
-                        this.eventService.eventId$.set(this.eventId());
-                    }
-                });
-            }
+                    this.eventService.eventId$.set('');
+                    this.eventService.eventId$.set(this.eventId());
+                }
+            });
         });
     }
 
@@ -264,12 +250,7 @@ export class Bills implements OnInit {
 
                 this.billDialog = false;
 
-                this.messageService.add({
-                    severity: 'success',
-                    summary: 'Successful',
-                    detail: 'Gasto guardado correctamente.',
-                    life: 3000
-                });
+                this.notify.success('Gasto guardado correctamente.');
 
                 this.bill = {
                     date: new Date(),

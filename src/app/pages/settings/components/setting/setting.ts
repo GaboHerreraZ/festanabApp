@@ -6,22 +6,20 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { SettingService } from '../../settings.service';
-import { MessageService } from 'primeng/api';
-import { ToastModule } from 'primeng/toast';
 import { BehaviorSubject, catchError, of, Subject, switchMap, takeUntil, tap } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { NotificationService } from '@core/services/notification';
 
 @Component({
     selector: 'app-setting',
-    imports: [CommonModule, IconFieldModule, InputTextModule, InputNumberModule, FormsModule, ButtonModule, ToastModule, ReactiveFormsModule],
+    imports: [CommonModule, IconFieldModule, InputTextModule, InputNumberModule, FormsModule, ButtonModule, ReactiveFormsModule],
     standalone: true,
-    templateUrl: './setting.html',
-    providers: [MessageService]
+    templateUrl: './setting.html'
 })
 export class Setting implements OnDestroy {
     refresh$ = new BehaviorSubject<void>(undefined);
     destroy$ = new Subject<void>();
-    messageService = inject(MessageService);
+    private readonly notify = inject(NotificationService);
 
     settingService = inject(SettingService);
 
@@ -31,7 +29,7 @@ export class Setting implements OnDestroy {
                 takeUntil(this.destroy$),
                 tap((settings) => this.form.patchValue(settings)),
                 catchError(() => {
-                    this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Error cargando porcentajes' });
+                    this.notify.error('Error cargando porcentajes');
                     return of(null);
                 })
             )
@@ -58,11 +56,7 @@ export class Setting implements OnDestroy {
             .subscribe({
                 next: () => {
                     this.refresh$.next();
-                    this.messageService.add({
-                        severity: 'success',
-                        summary: 'Success',
-                        detail: 'Horas guardadas correctamente'
-                    });
+                    this.notify.success('Horas guardadas correctamente');
                 }
             });
     }

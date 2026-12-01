@@ -1,11 +1,9 @@
-<p-toast />
-
 <div class="h-screen flex flex-col">
     <div class="shrink-0">
         <div class="font-semibold text-3xl mb-2">Detalle del Evento</div>
 
         <div class="hidden lg:block">
-            <div class="card flex justify-between !p-4 !mb-4" [ngStyle]="{ border: totalEvent().status === 'pending' ? '2px solid #ef4444 ' : ['completed', 'approved'].includes(totalEvent().status) ? '2px solid #22c55e' : '2px solid #0ea5e9' }">
+            <div class="card flex justify-between !p-4 !mb-4" [style.border]="statusBorder()">
                 <div>
                     <span class="text-2xl font-bold">{{ totalEvent().name }}</span>
                     <div>
@@ -13,7 +11,7 @@
                     </div>
 
                     <div class="mb-4">
-                        <span>{{ totalEvent().date | date: "d 'de' MMMM 'de' y" : 'es' }}</span>
+                        <span>{{ totalEvent().date | longDate }}</span>
                         <span> a las {{ totalEvent().time | date: 'h:mm a' }}</span>
                     </div>
 
@@ -36,7 +34,7 @@
                             <div>
                                 <span class="block text-muted-color font-medium mb-4">Total Cuenta de Cobro</span>
                                 <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">
-                                    {{ showTotals.totalRentalPrice ? (totalEvent().totalRentalPrice | currency: 'COP' : 'symbol' : '1.0-0') : (totalEvent().totalRentalPrice | mask) }}
+                                    {{ showTotals.totalRentalPrice ? (totalEvent().totalRentalPrice | cop) : (totalEvent().totalRentalPrice | mask) + ' COP' }}
                                 </div>
                             </div>
                             <p-button [icon]="showTotals.totalRentalPrice ? 'pi pi-eye-slash' : 'pi pi-eye'" (onClick)="toggle(!showTotals.totalRentalPrice, 'totalRentalPrice')" [rounded]="true" />
@@ -48,7 +46,7 @@
                         <div class="flex justify-between">
                             <div>
                                 <span class="block text-muted-color font-medium mb-4">Total Mano de Obra</span>
-                                <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ showTotals.totalHourCost ? (totalEvent().totalHourCost | currency: 'COP' : 'symbol' : '1.0-0') : (totalEvent().totalHourCost | mask) }}</div>
+                                <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ showTotals.totalHourCost ? (totalEvent().totalHourCost | cop) : (totalEvent().totalHourCost | mask) + ' COP' }}</div>
                             </div>
                             <p-button [icon]="showTotals.totalHourCost ? 'pi pi-eye-slash' : 'pi pi-eye'" (onClick)="toggle(!showTotals.totalHourCost, 'totalHourCost')" [rounded]="true" />
                         </div>
@@ -59,7 +57,7 @@
                         <div class="flex justify-between">
                             <div>
                                 <span class="block text-muted-color font-medium mb-4">Total Gastos </span>
-                                <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ showTotals.totalBillValue ? (totalEvent().totalBillValue | currency: 'COP' : 'symbol' : '1.0-0') : (totalEvent().totalBillValue | mask) }}</div>
+                                <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ showTotals.totalBillValue ? (totalEvent().totalBillValue | cop) : (totalEvent().totalBillValue | mask) + ' COP' }}</div>
                             </div>
                             <p-button [icon]="showTotals.totalBillValue ? 'pi pi-eye-slash' : 'pi pi-eye'" (onClick)="toggle(!showTotals.totalBillValue, 'totalBillValue')" [rounded]="true" />
                         </div>
@@ -70,7 +68,7 @@
                         <div class="flex justify-between">
                             <div>
                                 <span class="block text-muted-color font-medium mb-4">Utilidad</span>
-                                <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ showTotals.utility ? (utility() | currency: 'COP' : 'symbol' : '1.0-0') : (utility() | mask) }}</div>
+                                <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ showTotals.utility ? (utility() | cop) : (utility() | mask) + ' COP' }}</div>
                             </div>
                             <p-button [icon]="showTotals.utility ? 'pi pi-eye-slash' : 'pi pi-eye'" (onClick)="toggle(!showTotals.utility, 'utility')" [rounded]="true" />
                         </div>
@@ -88,22 +86,22 @@
             <div class="flex justify-between items-center mt-4">
                 <div>
                     <div class="text-xs text-gray-500">Total Cobro</div>
-                    <div class="text-base font-semibold">{{ totalEvent().totalRentalPrice | currency: 'COP' : 'symbol' : '1.0-0' }}</div>
+                    <div class="text-base font-semibold">{{ totalEvent().totalRentalPrice | cop }}</div>
                 </div>
                 <div>
                     <div class="text-xs text-gray-500 text-right">Mano de Obra</div>
-                    <div class="text-base font-semibold text-right">{{ totalEvent().totalHourCost | currency: 'COP' : 'symbol' : '1.0-0' }}</div>
+                    <div class="text-base font-semibold text-right">{{ totalEvent().totalHourCost | cop }}</div>
                 </div>
             </div>
 
             <div class="flex justify-between items-center">
                 <div>
                     <div class="text-xs text-gray-500">Gastos</div>
-                    <div class="text-base font-semibold">{{ totalEvent().totalBillValue | currency: 'COP' : 'symbol' : '1.0-0' }}</div>
+                    <div class="text-base font-semibold">{{ totalEvent().totalBillValue | cop }}</div>
                 </div>
                 <div>
                     <div class="text-xs text-gray-500 text-right">Utilidad</div>
-                    <div class="text-base font-semibold text-right" [ngClass]="{ 'text-green-600': utility() > 0, 'text-red-600': utility() <= 0 }">{{ utility() | currency: 'COP' : 'symbol' : '1.0-0' }}</div>
+                    <div class="text-base font-semibold text-right" [ngClass]="{ 'text-green-600': utility() > 0, 'text-red-600': utility() <= 0 }">{{ utility() | cop }}</div>
                 </div>
             </div>
             <div class="flex justify-between mt-4">
@@ -131,4 +129,3 @@
         <router-outlet />
     </div>
 </div>
-<p-confirmdialog [style]="{ width: '450px' }" />

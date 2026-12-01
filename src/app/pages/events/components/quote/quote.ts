@@ -11,9 +11,7 @@ import { IModule } from '../../../../core/models/module';
 import { debounceTime, distinctUntilChanged, map, of, Subject, switchMap, takeUntil } from 'rxjs';
 import { EventsService } from '../../events.service';
 import { ActivatedRoute } from '@angular/router';
-import { ConfirmationService, MessageService } from 'primeng/api';
 import { EventDetail, Item, Section } from '../../../../core/models/event-detail.model';
-import { ToastModule } from 'primeng/toast';
 import { Table } from '../../../../shared/components/table/table';
 import { FooterValues, TableSettings } from '../../../../core/models/table-setting';
 import { AutoCompleteCompleteEvent, AutoCompleteModule, AutoCompleteSelectEvent } from 'primeng/autocomplete';
@@ -21,35 +19,18 @@ import { InventoryService } from '../../../inventory/inventory.service';
 import { Product } from '../../../../core/models/product';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { RadioButtonModule } from 'primeng/radiobutton';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
 import { CheckboxModule } from 'primeng/checkbox';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { NotificationService } from '@core/services/notification';
+import { ConfirmService } from '@core/services/confirm';
 
 @Component({
     selector: 'app-quote',
-    imports: [
-        CommonModule,
-        Table,
-        CheckboxModule,
-        FormsModule,
-        ButtonModule,
-        ConfirmDialogModule,
-        TextareaModule,
-        RadioButtonModule,
-        ToolbarModule,
-        DialogModule,
-        SelectModule,
-        SelectButtonModule,
-        ToastModule,
-        AutoCompleteModule,
-        InputNumberModule,
-        InputTextModule
-    ],
+    imports: [CommonModule, Table, CheckboxModule, FormsModule, ButtonModule, TextareaModule, RadioButtonModule, ToolbarModule, DialogModule, SelectModule, SelectButtonModule, AutoCompleteModule, InputNumberModule, InputTextModule],
     standalone: true,
-    templateUrl: './quote.html',
-    providers: [MessageService, ConfirmationService]
+    templateUrl: './quote.html'
 })
 export class Quote implements OnInit {
     submitted: boolean = false;
@@ -65,8 +46,8 @@ export class Quote implements OnInit {
     eventService = inject(EventsService);
     inventoryService = inject(InventoryService);
     activeRoute = inject(ActivatedRoute);
-    messageService = inject(MessageService);
-    confirmationService = inject(ConfirmationService);
+    private readonly notify = inject(NotificationService);
+    private readonly confirm = inject(ConfirmService);
 
     destroy$ = new Subject<void>();
     itemSelected!: Product;
@@ -229,39 +210,27 @@ export class Quote implements OnInit {
 
     deleteItem(_: string, item: any) {
         this.currentSectionId = _;
-        this.confirmationService.confirm({
-            message: '¿Está seguro de eliminar el item: ' + item.description + '?',
-            header: 'Confirmar',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí',
-            rejectLabel: 'No',
-            accept: () => {
-                this.eventService.deleteItem(this.eventId(), this.currentSectionId, item._id).subscribe({
-                    next: (deletedItemId) => {
-                        this.eventDetail.update((event: EventDetail) => {
-                            const section = event.section.find((s) => s._id === this.currentSectionId);
-                            if (section) {
-                                const items = section.items.filter((i) => i._id !== deletedItemId);
-                                return {
-                                    ...event,
-                                    section: [...event.section.map((s) => (s._id === this.currentSectionId ? { ...s, items, footer: this.getFooterValues(items, s.type) } : s))]
-                                };
-                            }
-                            return event;
-                        });
-                    }
-                });
+        this.confirm.delete('el item', item.description).subscribe(() => {
+            this.eventService.deleteItem(this.eventId(), this.currentSectionId, item._id).subscribe({
+                next: (deletedItemId) => {
+                    this.eventDetail.update((event: EventDetail) => {
+                        const section = event.section.find((s) => s._id === this.currentSectionId);
+                        if (section) {
+                            const items = section.items.filter((i) => i._id !== deletedItemId);
+                            return {
+                                ...event,
+                                section: [...event.section.map((s) => (s._id === this.currentSectionId ? { ...s, items, footer: this.getFooterValues(items, s.type) } : s))]
+                            };
+                        }
+                        return event;
+                    });
+                }
+            });
 
-                this.eventService.eventId$.set('');
-                this.eventService.eventId$.set(this.eventId());
+            this.eventService.eventId$.set('');
+            this.eventService.eventId$.set(this.eventId());
 
-                this.messageService.add({
-                    severity: 'success',
-                    summary: 'Successful',
-                    detail: 'Item eliminado correctamente',
-                    life: 3000
-                });
-            }
+            this.notify.success('Item eliminado correctamente');
         });
     }
 
@@ -323,12 +292,7 @@ export class Quote implements OnInit {
                     this.eventService.eventId$.set('');
                     this.eventService.eventId$.set(this.eventId());
 
-                    this.messageService.add({
-                        severity: 'success',
-                        summary: 'Éxito',
-                        detail: 'Sección AIU actualizada correctamente.',
-                        life: 3000
-                    });
+                    this.notify.success('Sección AIU actualizada correctamente.');
 
                     this.isUtilityItem = false;
                     this.isItemDialogAdmin = false;
@@ -349,34 +313,22 @@ export class Quote implements OnInit {
     }
 
     deleteSection(sectionId: string) {
-        this.confirmationService.confirm({
-            message: '¿Está seguro de eliminar la sección?',
-            header: 'Confirmar',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí',
-            rejectLabel: 'No',
-            accept: () => {
-                this.eventService.deleteSection(this.eventId(), sectionId).subscribe({
-                    next: () => {
-                        this.eventDetail.update((event: EventDetail) => {
-                            return {
-                                ...event,
-                                section: event.section.filter((s) => s._id !== sectionId)
-                            };
-                        });
+        this.confirm.delete('la sección').subscribe(() => {
+            this.eventService.deleteSection(this.eventId(), sectionId).subscribe({
+                next: () => {
+                    this.eventDetail.update((event: EventDetail) => {
+                        return {
+                            ...event,
+                            section: event.section.filter((s) => s._id !== sectionId)
+                        };
+                    });
 
-                        this.eventService.eventId$.set('');
-                        this.eventService.eventId$.set(this.eventId());
+                    this.eventService.eventId$.set('');
+                    this.eventService.eventId$.set(this.eventId());
 
-                        this.messageService.add({
-                            severity: 'success',
-                            summary: 'Éxito',
-                            detail: 'Sección eliminada correctamente.',
-                            life: 3000
-                        });
-                    }
-                });
-            }
+                    this.notify.success('Sección eliminada correctamente.');
+                }
+            });
         });
     }
 
@@ -422,7 +374,7 @@ export class Quote implements OnInit {
                 this.eventService.eventId$.set('');
                 this.eventService.eventId$.set(this.eventId());
 
-                this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Se ha guardado el item correctamente.', life: 3000 });
+                this.notify.success('Se ha guardado el item correctamente.');
             }
         });
     }
@@ -438,12 +390,7 @@ export class Quote implements OnInit {
                     };
                 });
 
-                this.messageService.add({
-                    severity: 'success',
-                    summary: 'Éxito',
-                    detail: 'Se ha guardado la sección correctamente.',
-                    life: 3000
-                });
+                this.notify.success('Se ha guardado la sección correctamente.');
             }
         });
     }
@@ -477,12 +424,7 @@ export class Quote implements OnInit {
     saveDescription(sectionId: string, description: string) {
         this.eventService.editSectionDescription(this.eventId(), sectionId, description).subscribe({
             next: () => {
-                this.messageService.add({
-                    severity: 'success',
-                    summary: 'Éxito',
-                    detail: 'Descripción actualizada correctamente.',
-                    life: 3000
-                });
+                this.notify.success('Descripción actualizada correctamente.');
             }
         });
     }

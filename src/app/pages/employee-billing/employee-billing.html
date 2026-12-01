@@ -26,7 +26,7 @@
 
                 <div class="mb-3">
                     <span class="font-bold mr-2 text-xl">Fecha del Evento:</span>
-                    <span class="font-medium mr-2 text-xl"> {{ billingEmployeeData.date | date: "d 'de' MMMM 'de' y" : 'es' }} </span>
+                    <span class="font-medium mr-2 text-xl"> {{ billingEmployeeData.date | longDate }} </span>
                     <span class="font-medium text-xl"> {{ billingEmployeeData.time | date: 'h:mm a' }} </span>
                 </div>
 
@@ -64,14 +64,14 @@
                         <span class="block text-sm text-surface-500">{{ auxLegacy }} {{ auxLegacy === 1 ? 'día ya incluido' : 'días ya incluidos' }} en el total de las horas</span>
                     }
                 </div>
-                <label class="font-bold text-2xl"> {{ billingEmployeeData.transportAllowance | currency: 'COP' : 'symbol' : '1.0-0' }} </label>
+                <label class="font-bold text-2xl"> {{ billingEmployeeData.transportAllowance | cop }} </label>
             </div>
         }
 
         <!-- TOTAL -->
         <div class="card mt-8 p-6 text-center bg-white rounded-xl shadow-md">
             <h2 class="text-2xl mb-2">Total a Pagar</h2>
-            <label class="font-bold text-4xl"> {{ billingEmployeeData.grandTotal | currency: 'COP' : 'symbol' : '1.0-0' }} </label>
+            <label class="font-bold text-4xl"> {{ billingEmployeeData.grandTotal | cop }} </label>
         </div>
 
         <!-- COMPROBANTE DE TRANSFERENCIA -->

@@ -2,11 +2,9 @@ import { CommonModule } from '@angular/common';
 import { Component, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { ButtonModule } from 'primeng/button';
 import { Clipboard } from '@angular/cdk/clipboard';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
+import { PublicLinkService } from '@core/services/public-link';
 import { ToolbarModule } from 'primeng/toolbar';
-import { ConfirmationService, MessageService } from 'primeng/api';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { ToastModule } from 'primeng/toast';
 
 import { Table } from '../../../../shared/components/table/table';
 import { TableSettings } from '../../../../core/models/table-setting';
@@ -14,13 +12,14 @@ import { CustomerQuote as CustomerQuoteModel } from '../../../../core/models/cus
 import { EventsService } from '../../events.service';
 import { Subject, takeUntil } from 'rxjs';
 import { apiErrorMessage } from '../../../../core/http/api-error';
+import { NotificationService } from '@core/services/notification';
+import { ConfirmService } from '@core/services/confirm';
 
 @Component({
     selector: 'app-customer-quote',
     templateUrl: './customer-quote.html',
     standalone: true,
-    imports: [ButtonModule, CommonModule, Table, ToolbarModule, ConfirmDialogModule, ToastModule],
-    providers: [MessageService, ConfirmationService]
+    imports: [ButtonModule, CommonModule, Table, ToolbarModule]
 })
 export class CustomerQuote implements OnInit, OnDestroy {
     tableSettings: TableSettings = {
@@ -86,18 +85,18 @@ export class CustomerQuote implements OnInit, OnDestroy {
 
     activeRoute = inject(ActivatedRoute);
     eventService = inject(EventsService);
-    messageService = inject(MessageService);
-    confirmationService = inject(ConfirmationService);
+    private readonly notify = inject(NotificationService);
+    private readonly confirm = inject(ConfirmService);
 
     destroy$ = new Subject<void>();
 
     eventId = signal<string>('');
     quotes = signal<CustomerQuoteModel[]>([]);
 
-    constructor(
-        private clipboard: Clipboard,
-        private router: Router
-    ) {
+    private readonly clipboard = inject(Clipboard);
+    private readonly publicLink = inject(PublicLinkService);
+
+    constructor() {
         effect(() => {
             const id = this.eventId();
             if (id) {
@@ -121,14 +120,9 @@ export class CustomerQuote implements OnInit, OnDestroy {
             .subscribe({
                 next: (quote) => {
                     this.quotes.update((quotes) => [quote, ...quotes]);
-                    this.messageService.add({
-                        severity: 'success',
-                        summary: 'OK',
-                        detail: 'Cotización creada',
-                        life: 3000
-                    });
+                    this.notify.success('Cotización creada');
                 },
-                error: (err: unknown) => this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(err, 'No se pudo crear la cotización'), life: 3000 })
+                error: (err: unknown) => this.notify.error(apiErrorMessage(err, 'No se pudo crear la cotización'))
             });
     }
 
@@ -139,19 +133,12 @@ export class CustomerQuote implements OnInit, OnDestroy {
     }
 
     private copyUrlQuote(quote: any) {
-        const url = `${window.location.origin}/customer-quotation/${quote._id}`;
-        this.clipboard.copy(url);
-        this.messageService.add({
-            severity: 'success',
-            summary: 'OK',
-            detail: 'URL copiada al portapapeles',
-            life: 3000
-        });
+        this.clipboard.copy(this.publicLink.customerQuotation(quote._id));
+        this.notify.success('URL copiada al portapapeles');
     }
 
     private viewQuote(quote: any) {
-        const url = this.router.serializeUrl(this.router.createUrlTree([`/customer-quotation`, quote._id]));
-        window.open(url, '_blank');
+        this.publicLink.openInNewTab(this.publicLink.customerQuotation(quote._id));
     }
 
     private getAllCustomerQuotes(eventId: string) {
@@ -162,36 +149,24 @@ export class CustomerQuote implements OnInit, OnDestroy {
                 next: (quotes) => {
                     this.quotes.set(quotes);
                 },
-                error: (err: unknown) => this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(err, 'No se pudieron cargar las cotizaciones'), life: 3000 })
+                error: (err: unknown) => this.notify.error(apiErrorMessage(err, 'No se pudieron cargar las cotizaciones'))
             });
     }
 
     private deleteQuote(item: CustomerQuoteModel) {
-        this.confirmationService.confirm({
-            message: '¿Está seguro de eliminar la cotización? ',
-            header: 'Confirmar',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí',
-            rejectLabel: 'No',
-            accept: () => {
-                this.eventService
-                    .deleteCustomerQuote(item._id)
-                    .pipe(takeUntil(this.destroy$))
-                    .subscribe({
-                        next: (quoteDelete) => {
-                            this.quotes.update((quotes: CustomerQuoteModel[]) => {
-                                return quotes.filter((quote) => quote._id !== quoteDelete._id);
-                            });
+        this.confirm.delete('la cotización').subscribe(() => {
+            this.eventService
+                .deleteCustomerQuote(item._id)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: (quoteDelete) => {
+                        this.quotes.update((quotes: CustomerQuoteModel[]) => {
+                            return quotes.filter((quote) => quote._id !== quoteDelete._id);
+                        });
 
-                            this.messageService.add({
-                                severity: 'success',
-                                summary: 'Successful',
-                                detail: 'Cotización eliminada correctamente',
-                                life: 3000
-                            });
-                        }
-                    });
-            }
+                        this.notify.success('Cotización eliminada correctamente');
+                    }
+                });
         });
     }
 }

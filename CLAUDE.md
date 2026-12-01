@@ -144,6 +144,21 @@ No `.component.ts`/`.component.html` suffixes and no class suffixes: `inventory.
 `app-*`. Model interfaces are inconsistently prefixed (`IHour`, `IEmployee` vs. `Event`, `Product`,
 `Setting`) — follow whatever the neighbouring model does.
 
+### Toasts, confirms, formatting
+
+- Toasts go through `NotificationService` (`core/services/notification.ts`): `success`, `error`, `warn`,
+  `info`. `MessageService` is provided once in `app.config.ts` and rendered by the single `<p-toast>` in
+  `AppLayout`; only pages outside the layout (login, debug, employee-hours-record) render their own.
+  Never add `providers: [MessageService]` or a `<p-toast>` to a page under the layout.
+- Confirms go through `ConfirmService` (`core/services/confirm.ts`): `confirm(message, options?)` and
+  `delete(what, name?)` return an `Observable<void>` that emits on accept and completes either way.
+  Same hosting rule: one `<p-confirmdialog>` in `AppLayout`.
+- Money and long dates use the shared pipes `| cop` and `| longDate` (`shared/pipes/`); `| mask` hides
+  a number keeping its length. Don't inline `currency: 'COP'...` or the long date format in templates.
+- Event status labels, tag severities and header colours live in `core/models/event-status.ts`
+  (`EventStatus`, `EVENT_STATUS_META`, `EVENT_STATUS_OPTIONS`, `eventStatusLabel()`, `eventStatusSeverity()`).
+- Public URLs handed to customers/employees come from `PublicLinkService` (`core/services/public-link.ts`).
+
 ### Theming
 
 `src/mypreset.ts` defines the `Noir` preset (zinc-based, built on PrimeNG Aura), wired in
@@ -161,7 +176,7 @@ and `Setting` (`core/models/setting.ts`) holds the configurable surcharge rates,
 `event/debug-classify-hours`; the `/debug/hours-calculator` page is just a UI over that endpoint. Don't
 reimplement the calculation client-side.
 
-Event status values are `inQuote` → `approved` → `pending` → `completed` (labels in `event-detail.ts`).
+Event status values are `inQuote` → `approved` → `pending` → `completed` (`core/models/event-status.ts`).
 `completed` locks a lot of editing — check `isEventCompleted$` / `totalEvent.status === 'completed'`
 before adding mutating UI.
 

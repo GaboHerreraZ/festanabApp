@@ -10,25 +10,27 @@ import { ToastModule } from 'primeng/toast';
 import { DialogModule } from 'primeng/dialog';
 import { DatePickerModule } from 'primeng/datepicker';
 import { TooltipModule } from 'primeng/tooltip';
-import { ConfirmationService, MessageService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { Subject, takeUntil } from 'rxjs';
 import { apiErrorMessage } from '../../core/http/api-error';
+import { eventStatusLabel, eventStatusSeverity } from '@core/models/event-status';
 import { EventsService } from '../events/events.service';
 import { IEmployeeEvent, IEmployeeEventHour } from '../../core/models/hour';
+import { NotificationService } from '@core/services/notification';
+import { ConfirmService } from '@core/services/confirm';
+import { LongDatePipe } from '@shared/pipes/long-date.pipe';
 
 @Component({
     selector: 'app-employee-hours-record',
     standalone: true,
-    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, AccordionModule, TableModule, TagModule, ToastModule, DialogModule, DatePickerModule, TooltipModule, ConfirmDialogModule],
-    providers: [MessageService, ConfirmationService],
+    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, AccordionModule, TableModule, TagModule, ToastModule, DialogModule, DatePickerModule, TooltipModule, ConfirmDialogModule, LongDatePipe],
     templateUrl: './employee-hours-record.html'
 })
 export class EmployeeHoursRecord implements OnDestroy {
     private destroy$ = new Subject<void>();
     private eventService = inject(EventsService);
-    private messageService = inject(MessageService);
-    private confirmationService = inject(ConfirmationService);
+    private readonly notify = inject(NotificationService);
+    private readonly confirm = inject(ConfirmService);
     private fb = inject(FormBuilder);
 
     cc = signal<string>('');
@@ -56,7 +58,7 @@ export class EmployeeHoursRecord implements OnDestroy {
     search() {
         const value = this.cc().trim();
         if (!value) {
-            this.messageService.add({ severity: 'warn', summary: 'Cédula requerida', detail: 'Ingresa tu número de cédula para continuar.', life: 3000 });
+            this.notify.warn('Ingresa tu número de cédula para continuar.', 'Cédula requerida');
             return;
         }
 
@@ -77,12 +79,7 @@ export class EmployeeHoursRecord implements OnDestroy {
                     this.events.set([]);
                     this.searched.set(true);
                     this.loading.set(false);
-                    this.messageService.add({
-                        severity: 'error',
-                        summary: 'Error',
-                        detail: 'No se pudieron cargar los eventos. Verifica tu cédula.',
-                        life: 3000
-                    });
+                    this.notify.error('No se pudieron cargar los eventos. Verifica tu cédula.');
                 }
             });
     }
@@ -109,21 +106,9 @@ export class EmployeeHoursRecord implements OnDestroy {
         return 'Pendiente';
     }
 
-    getEventStatusLabel(status: string): string {
-        const map: Record<string, string> = {
-            inQuote: 'En Cotización',
-            approved: 'Cotización Aprobada',
-            pending: 'Por Liquidar',
-            completed: 'Finalizado'
-        };
-        return map[status] || status;
-    }
+    readonly getEventStatusLabel = eventStatusLabel;
 
-    getEventStatusSeverity(status: string): 'info' | 'warn' | 'success' {
-        if (status === 'completed' || status === 'approved') return 'success';
-        if (status === 'pending') return 'warn';
-        return 'info';
-    }
+    readonly getEventStatusSeverity = eventStatusSeverity;
 
     openNew(ev: IEmployeeEvent) {
         this.selectedEvent = ev;
@@ -156,26 +141,19 @@ export class EmployeeHoursRecord implements OnDestroy {
         const id = hour._id ?? (hour as any).id;
         if (!id) return;
 
-        this.confirmationService.confirm({
-            message: '¿Está seguro de eliminar este registro de hora?',
-            header: 'Confirmar',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí',
-            rejectLabel: 'No',
-            accept: () => {
-                this.eventService
-                    .deleteHour(id)
-                    .pipe(takeUntil(this.destroy$))
-                    .subscribe({
-                        next: () => {
-                            this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Registro eliminado correctamente', life: 3000 });
-                            this.search();
-                        },
-                        error: () => {
-                            this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudo eliminar el registro', life: 3000 });
-                        }
-                    });
-            }
+        this.confirm.delete('este registro de hora').subscribe(() => {
+            this.eventService
+                .deleteHour(id)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: () => {
+                        this.notify.success('Registro eliminado correctamente');
+                        this.search();
+                    },
+                    error: () => {
+                        this.notify.error('No se pudo eliminar el registro');
+                    }
+                });
         });
     }
 
@@ -192,12 +170,7 @@ export class EmployeeHoursRecord implements OnDestroy {
         const ev = this.selectedEvent;
 
         if (this.hasOverlap(ev, raw.startTime, raw.endTime)) {
-            this.messageService.add({
-                severity: 'error',
-                summary: 'Horas solapadas',
-                detail: 'Las horas registradas se solapan con otro registro del mismo día.',
-                life: 4000
-            });
+            this.notify.error('Las horas registradas se solapan con otro registro del mismo día.');
             return;
         }
 
@@ -221,17 +194,12 @@ export class EmployeeHoursRecord implements OnDestroy {
 
         request$.pipe(takeUntil(this.destroy$)).subscribe({
             next: () => {
-                this.messageService.add({
-                    severity: 'success',
-                    summary: 'Éxito',
-                    detail: isEdit ? 'Hora actualizada correctamente' : 'Hora guardada correctamente',
-                    life: 3000
-                });
+                this.notify.success(isEdit ? 'Hora actualizada correctamente' : 'Hora guardada correctamente');
                 this.closeDialog();
                 this.search();
             },
             error: (error: unknown) => {
-                this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'No se pudo guardar la hora'), life: 3000 });
+                this.notify.error(apiErrorMessage(error, 'No se pudo guardar la hora'));
             }
         });
     }

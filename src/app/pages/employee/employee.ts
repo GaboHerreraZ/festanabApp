@@ -1,7 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -9,7 +8,6 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { Table as TableModel, TableModule } from 'primeng/table';
-import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
 import { IEmployee } from '../../core/models/employee';
 import { BehaviorSubject, catchError, of, Subject, switchMap, takeUntil } from 'rxjs';
@@ -17,14 +15,14 @@ import { EmployeeService } from './employee.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TableSettings } from '../../core/models/table-setting';
 import { Table } from '../../shared/components/table/table';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { NotificationService } from '@core/services/notification';
+import { ConfirmService } from '@core/services/confirm';
 
 @Component({
     selector: 'app-employee',
-    imports: [CommonModule, Table, ButtonModule, ConfirmDialogModule, InputTextModule, TableModule, ToolbarModule, IconFieldModule, InputIconModule, InputNumberModule, DialogModule, FormsModule, ToastModule, ReactiveFormsModule],
+    imports: [CommonModule, Table, ButtonModule, InputTextModule, TableModule, ToolbarModule, IconFieldModule, InputIconModule, InputNumberModule, DialogModule, FormsModule, ReactiveFormsModule],
     standalone: true,
-    templateUrl: './employee.html',
-    providers: [MessageService, ConfirmationService]
+    templateUrl: './employee.html'
 })
 export class Employee implements OnInit, OnDestroy {
     form!: FormGroup;
@@ -32,9 +30,9 @@ export class Employee implements OnInit, OnDestroy {
     employeeDialog: boolean = false;
 
     employeeService = inject(EmployeeService);
-    confirmationService = inject(ConfirmationService);
+    private readonly confirm = inject(ConfirmService);
 
-    service = inject(MessageService);
+    private readonly notify = inject(NotificationService);
 
     destroy$ = new Subject<void>();
 
@@ -43,7 +41,7 @@ export class Employee implements OnInit, OnDestroy {
             this.employeeService.getAllEmployee().pipe(
                 takeUntil(this.destroy$),
                 catchError(() => {
-                    this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cargar el listado de empleados.' });
+                    this.notify.error('No se pudo cargar el listado de empleados.');
                     return of([]);
                 })
             )
@@ -123,11 +121,11 @@ export class Employee implements OnInit, OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: () => {
-                    this.service.add({ severity: 'success', summary: 'Successful', detail: 'Empleado guardado correctamente.', life: 3000 });
+                    this.notify.success('Empleado guardado correctamente.');
                     this.refresh$.next();
                 },
                 error: () => {
-                    this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo guardar el empleado.' });
+                    this.notify.error('No se pudo guardar el empleado.');
                 },
                 complete: () => {
                     this.employeeDialog = false;
@@ -154,21 +152,14 @@ export class Employee implements OnInit, OnDestroy {
     }
 
     private deleteEmployee(employee: IEmployee) {
-        this.confirmationService.confirm({
-            message: '¿Está seguro de eliminar el empleado: ' + employee.name + '?',
-            header: 'Confirmar',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí',
-            rejectLabel: 'No',
-            accept: () => {
-                this.employeeService
-                    .deleteEmployee(employee._id!)
-                    .pipe(takeUntil(this.destroy$))
-                    .subscribe(() => {
-                        this.service.add({ severity: 'success', summary: 'Successful', detail: 'Empleado eliminado correctamente', life: 3000 });
-                        this.refresh$.next();
-                    });
-            }
+        this.confirm.delete('el empleado', employee.name).subscribe(() => {
+            this.employeeService
+                .deleteEmployee(employee._id!)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe(() => {
+                    this.notify.success('Empleado eliminado correctamente');
+                    this.refresh$.next();
+                });
         });
     }
 

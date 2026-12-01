@@ -11,15 +11,13 @@ import { Subject, takeUntil } from 'rxjs';
 import { IEmployee } from '../../../../core/models/employee';
 import { ButtonModule } from 'primeng/button';
 import { EventsService } from '../../events.service';
-import { MessageService } from 'primeng/api';
 import { EventBilling } from './components/event-billing/event-billing';
-import { ToastModule } from 'primeng/toast';
+import { NotificationService } from '@core/services/notification';
 
 @Component({
     selector: 'app-work-record',
     templateUrl: './work-record.html',
-    imports: [TabsModule, RouterModule, CommonModule, Labour, EventBilling, EmployeeServices, EventStaff, ButtonModule, ToastModule],
-    providers: [MessageService]
+    imports: [TabsModule, RouterModule, CommonModule, Labour, EventBilling, EmployeeServices, EventStaff, ButtonModule]
 })
 export class WorkRecord implements OnDestroy {
     tabs = [
@@ -33,7 +31,7 @@ export class WorkRecord implements OnDestroy {
 
     employeeService = inject(EmployeeService);
 
-    messageService = inject(MessageService);
+    private readonly notify = inject(NotificationService);
 
     eventService = inject(EventsService);
 
@@ -59,7 +57,7 @@ export class WorkRecord implements OnDestroy {
             .setEventBilling(this.eventId())
             .pipe(takeUntil(this.destroy$))
             .subscribe(() => {
-                this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Evento liquidado correctamente y disponible en pestaña Liquidación.' });
+                this.notify.success('Evento liquidado correctamente y disponible en pestaña Liquidación.');
                 this.eventBillingRef.refresh$.next();
             });
     }

@@ -3,27 +3,25 @@ import { Table } from '../../shared/components/table/table';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
-import { ConfirmationService, MessageService } from 'primeng/api';
 import { ToolbarModule } from 'primeng/toolbar';
 import { InputTextModule } from 'primeng/inputtext';
-import { ToastModule } from 'primeng/toast';
 import { TableSettings } from '../../core/models/table-setting';
 import { ICustomer } from '../../core/models/customer';
 import { CustomerService } from './customer.service';
 import { BehaviorSubject, catchError, of, Subject, switchMap, takeUntil } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { NotificationService } from '@core/services/notification';
+import { ConfirmService } from '@core/services/confirm';
 
 @Component({
     selector: 'app-customer',
     templateUrl: './customer.html',
     standalone: true,
-    imports: [Table, FormsModule, CommonModule, ButtonModule, ConfirmDialogModule, ToolbarModule, InputTextModule, ToastModule, DialogModule, ReactiveFormsModule],
-    providers: [MessageService, ConfirmationService]
+    imports: [Table, FormsModule, CommonModule, ButtonModule, ToolbarModule, InputTextModule, DialogModule, ReactiveFormsModule]
 })
 export class Customer implements OnDestroy {
-    confirmationService = inject(ConfirmationService);
+    private readonly confirm = inject(ConfirmService);
     customerService = inject(CustomerService);
     destroy$ = new Subject<void>();
     refresh$ = new BehaviorSubject<void>(undefined);
@@ -33,7 +31,7 @@ export class Customer implements OnDestroy {
             this.customerService.getAllCustomers().pipe(
                 takeUntil(this.destroy$),
                 catchError(() => {
-                    this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cargar el listado de clientes.' });
+                    this.notify.error('No se pudo cargar el listado de clientes.');
                     return of([]);
                 })
             )
@@ -76,10 +74,9 @@ export class Customer implements OnDestroy {
         ]
     };
 
-    constructor(
-        private service: MessageService,
-        private fb: FormBuilder
-    ) {
+    private readonly notify = inject(NotificationService);
+
+    constructor(private fb: FormBuilder) {
         this.setForm();
     }
 
@@ -115,11 +112,11 @@ export class Customer implements OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: () => {
-                    this.service.add({ severity: 'success', summary: 'Successful', detail: 'Cliente guardado correctamente.', life: 3000 });
+                    this.notify.success('Cliente guardado correctamente.');
                     this.refresh$.next();
                 },
                 error: () => {
-                    this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo guardar el cliente.' });
+                    this.notify.error('No se pudo guardar el cliente.');
                 },
                 complete: () => {
                     this.customerDialog = false;
@@ -128,21 +125,14 @@ export class Customer implements OnDestroy {
     }
 
     private deleteCustomer(customer: ICustomer) {
-        this.confirmationService.confirm({
-            message: '¿Está seguro de eliminar el cliente: ' + customer.name + '?',
-            header: 'Confirmar',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí',
-            rejectLabel: 'No',
-            accept: () => {
-                this.customerService
-                    .deleteCustomer(customer._id!)
-                    .pipe(takeUntil(this.destroy$))
-                    .subscribe(() => {
-                        this.service.add({ severity: 'success', summary: 'Successful', detail: 'Cliente eliminado correctamente', life: 3000 });
-                        this.refresh$.next();
-                    });
-            }
+        this.confirm.delete('el cliente', customer.name).subscribe(() => {
+            this.customerService
+                .deleteCustomer(customer._id!)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe(() => {
+                    this.notify.success('Cliente eliminado correctamente');
+                    this.refresh$.next();
+                });
         });
     }
 

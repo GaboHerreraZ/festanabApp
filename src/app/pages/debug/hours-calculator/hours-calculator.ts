@@ -5,9 +5,10 @@ import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { ToastModule } from 'primeng/toast';
-import { MessageService } from 'primeng/api';
 import { Subject, takeUntil } from 'rxjs';
 import { EventsService } from '../../events/events.service';
+import { NotificationService } from '@core/services/notification';
+import { CopPipe } from '@shared/pipes/cop.pipe';
 
 interface ResultRow {
     label: string;
@@ -18,15 +19,14 @@ interface ResultRow {
 @Component({
     selector: 'app-hours-calculator',
     standalone: true,
-    imports: [CommonModule, ReactiveFormsModule, ButtonModule, DatePickerModule, InputNumberModule, ToastModule],
-    providers: [MessageService],
+    imports: [CommonModule, ReactiveFormsModule, ButtonModule, DatePickerModule, InputNumberModule, ToastModule, CopPipe],
     templateUrl: './hours-calculator.html'
 })
 export class HoursCalculator implements OnDestroy {
     private destroy$ = new Subject<void>();
     private fb = inject(FormBuilder);
     private eventService = inject(EventsService);
-    private messageService = inject(MessageService);
+    private readonly notify = inject(NotificationService);
 
     loading = signal(false);
     result = signal<ResultRow[] | null>(null);
@@ -74,7 +74,7 @@ export class HoursCalculator implements OnDestroy {
                 },
                 error: () => {
                     this.loading.set(false);
-                    this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudo calcular las horas.', life: 3000 });
+                    this.notify.error('No se pudo calcular las horas.');
                 }
             });
     }

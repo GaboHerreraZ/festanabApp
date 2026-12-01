@@ -68,7 +68,7 @@
                     <div class="rounded-xl border border-gray-200 bg-gray-50 p-3 flex flex-col">
                         <span class="text-xs uppercase tracking-wide text-gray-500 mb-1">{{ row.label }}</span>
                         @if (row.type === 'currency') {
-                            <span class="font-bold text-base text-gray-900">{{ row.value | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
+                            <span class="font-bold text-base text-gray-900">{{ row.value | cop }}</span>
                         } @else {
                             <span class="font-bold text-base text-gray-900">{{ row.value | number: '1.0-2' }}</span>
                         }
@@ -78,7 +78,7 @@
 
             <div class="mt-5 flex justify-between items-center bg-black text-white rounded-xl p-4">
                 <span class="text-sm uppercase tracking-wider text-gray-300">Total a Pagar</span>
-                <span class="font-bold text-2xl">{{ total() | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
+                <span class="font-bold text-2xl">{{ total() | cop }}</span>
             </div>
         </div>
     }

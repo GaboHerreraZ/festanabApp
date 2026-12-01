@@ -1,7 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -9,7 +8,6 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { Table, TableModule } from 'primeng/table';
-import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
 import { InventoryService } from './inventory.service';
 import { Subject, takeUntil } from 'rxjs';
@@ -17,13 +15,14 @@ import { Column } from '../../core/models/column';
 import { Product } from '../../core/models/product';
 import { TextareaModule } from 'primeng/textarea';
 import { exportInventoryToExcel } from '../../shared/utils/export-inventory';
+import { NotificationService } from '@core/services/notification';
+import { CopPipe } from '@shared/pipes/cop.pipe';
 
 @Component({
     selector: 'app-inventory',
-    imports: [CommonModule, ButtonModule, TextareaModule, InputTextModule, TableModule, ToolbarModule, IconFieldModule, InputIconModule, InputNumberModule, DialogModule, FormsModule, ToastModule],
+    imports: [CommonModule, ButtonModule, TextareaModule, InputTextModule, TableModule, ToolbarModule, IconFieldModule, InputIconModule, InputNumberModule, DialogModule, FormsModule, CopPipe],
     standalone: true,
-    templateUrl: './inventory.html',
-    providers: [MessageService]
+    templateUrl: './inventory.html'
 })
 export class Inventory implements OnInit, OnDestroy {
     submitted: boolean = false;
@@ -40,7 +39,7 @@ export class Inventory implements OnInit, OnDestroy {
 
     inventoryService = inject(InventoryService);
 
-    constructor(private service: MessageService) {}
+    private readonly notify = inject(NotificationService);
 
     ngOnInit() {
         this.loadData();
@@ -76,7 +75,7 @@ export class Inventory implements OnInit, OnDestroy {
 
         this.inventoryService.addNewProduct(this.product).subscribe({
             next: (saved) => {
-                this.service.add({ severity: 'success', summary: 'Successful', detail: 'Producto guardado correctamente.', life: 3000 });
+                this.notify.success('Producto guardado correctamente.');
 
                 const exist = _products.some((item) => item._id === saved._id);
                 if (exist) {
@@ -88,7 +87,7 @@ export class Inventory implements OnInit, OnDestroy {
                 this.products.set([..._products]);
             },
             error: () => {
-                this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo guardar el producto.' });
+                this.notify.error('No se pudo guardar el producto.');
             },
             complete: () => {
                 this.productDialog = false;
@@ -101,7 +100,7 @@ export class Inventory implements OnInit, OnDestroy {
         try {
             await exportInventoryToExcel(this.products());
         } catch {
-            this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo exportar el inventario.' });
+            this.notify.error('No se pudo exportar el inventario.');
         }
     }
 
@@ -128,7 +127,7 @@ export class Inventory implements OnInit, OnDestroy {
                     this.products.set(products);
                 },
                 error: () => {
-                    this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cargar el inventario.' });
+                    this.notify.error('No se pudo cargar el inventario.');
                 }
             });
     }

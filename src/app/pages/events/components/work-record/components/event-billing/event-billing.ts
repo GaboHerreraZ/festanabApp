@@ -11,15 +11,14 @@ import { TableSettings } from '../../../../../../core/models/table-setting';
 import { Table } from '../../../../../../shared/components/table/table';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
-import { Router } from '@angular/router';
+import { PublicLinkService } from '@core/services/public-link';
 import { Clipboard } from '@angular/cdk/clipboard';
-import { ConfirmationService, MessageService } from 'primeng/api';
-import { ToastModule } from 'primeng/toast';
 import { DialogModule } from 'primeng/dialog';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { apiErrorMessage } from '../../../../../../core/http/api-error';
 import { IPaymentReceipt } from '../../../../../../core/models/payment-receipt';
 import { IEmployeeBilling } from '../../../../../../core/models/event-billing';
+import { NotificationService } from '@core/services/notification';
+import { ConfirmService } from '@core/services/confirm';
 
 // Espeja el allowlist del API: event/payment-receipt valida lo mismo.
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
@@ -30,21 +29,20 @@ const MAX_RECEIPT_BYTES = 3 * 1024 * 1024;
     selector: 'app-event-billing',
     templateUrl: './event-billing.html',
     styleUrls: ['./event-billing.scss'],
-    providers: [MessageService, ConfirmationService],
     standalone: true,
-    imports: [CommonModule, AccordionModule, ToastModule, InputTextModule, InputNumberModule, FormsModule, Table, ButtonModule, TooltipModule, DialogModule, ConfirmDialogModule]
+    imports: [CommonModule, AccordionModule, InputTextModule, InputNumberModule, FormsModule, Table, ButtonModule, TooltipModule, DialogModule]
 })
 export class EventBilling {
     refresh$ = new BehaviorSubject<void>(undefined);
 
-    messageService = inject(MessageService);
+    private readonly notify = inject(NotificationService);
 
-    confirmationService = inject(ConfirmationService);
+    private readonly confirm = inject(ConfirmService);
 
     eventId = input<string>();
     eventService = inject(EventsService);
 
-    router = inject(Router);
+    private readonly publicLink = inject(PublicLinkService);
 
     eventId$ = toObservable(this.eventId);
 
@@ -315,12 +313,12 @@ export class EventBilling {
         if (!file) return;
 
         if (!ALLOWED_MIME.includes(file.type)) {
-            this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Formato no permitido. Usa JPG, PNG, WEBP o PDF.', life: 4000 });
+            this.notify.error('Formato no permitido. Usa JPG, PNG, WEBP o PDF.');
             return;
         }
 
         if (file.size > MAX_RECEIPT_BYTES) {
-            this.messageService.add({ severity: 'error', summary: 'Error', detail: 'El archivo supera el límite de 3 MB.', life: 4000 });
+            this.notify.error('El archivo supera el límite de 3 MB.');
             return;
         }
 
@@ -341,7 +339,7 @@ export class EventBilling {
 
         this.eventService.uploadPaymentReceipt(eventId, employee.employeeId, file).subscribe({
             next: () => {
-                this.messageService.add({ severity: 'success', summary: 'OK', detail: 'Comprobante de pago cargado', life: 3000 });
+                this.notify.success('Comprobante de pago cargado');
                 this.receiptDialog = false;
                 this.selectedFile.set(null);
                 this.refresh$.next();
@@ -356,44 +354,29 @@ export class EventBilling {
 
         if (!employee || !eventId) return;
 
-        this.confirmationService.confirm({
-            message: 'Se eliminará el comprobante de pago de este empleado. El empleado dejará de verlo en su link.',
-            header: 'Confirmar',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí',
-            rejectLabel: 'No',
-            accept: () => {
-                this.eventService.deletePaymentReceipt(eventId, employee.employeeId).subscribe({
-                    next: () => {
-                        this.messageService.add({ severity: 'success', summary: 'OK', detail: 'Comprobante de pago eliminado', life: 3000 });
-                        this.receiptDialog = false;
-                        this.selectedReceipt.set(null);
-                        this.refresh$.next();
-                    },
-                    error: (err: unknown) => this.notifyError(err)
-                });
-            }
+        this.confirm.confirm('Se eliminará el comprobante de pago de este empleado. El empleado dejará de verlo en su link.').subscribe(() => {
+            this.eventService.deletePaymentReceipt(eventId, employee.employeeId).subscribe({
+                next: () => {
+                    this.notify.success('Comprobante de pago eliminado');
+                    this.receiptDialog = false;
+                    this.selectedReceipt.set(null);
+                    this.refresh$.next();
+                },
+                error: (err: unknown) => this.notifyError(err)
+            });
         });
     }
 
     private notifyError(err: unknown) {
-        this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(err, 'No se pudo completar la operación'), life: 4000 });
+        this.notify.error(apiErrorMessage(err, 'No se pudo completar la operación'));
     }
 
     seeBilling(employee: any) {
-        const url = this.router.serializeUrl(this.router.createUrlTree([`/employee-billing`, this.eventId(), employee._id]));
-        window.open(url, '_blank');
+        this.publicLink.openInNewTab(this.publicLink.employeeBilling(this.eventId()!, employee._id));
     }
 
     copyBillingLink(employee: any) {
-        console.log('object employee', employee);
-        const url = `${window.location.origin}/employee-billing/${this.eventId()}/${employee._id}`;
-        this.clipboard.copy(url);
-        this.messageService.add({
-            severity: 'success',
-            summary: 'OK',
-            detail: 'Link del comprobante copiado al portapapeles',
-            life: 3000
-        });
+        this.clipboard.copy(this.publicLink.employeeBilling(this.eventId()!, employee._id));
+        this.notify.success('Link del comprobante copiado al portapapeles');
     }
 }

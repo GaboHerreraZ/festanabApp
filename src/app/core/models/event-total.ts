@@ -1,4 +1,4 @@
-export type EventStatus = 'inQuote' | 'pending' | 'completed';
+import { EventStatus } from './event-status';
 
 export interface IEventTotal {
     _id: string;
@@ -9,7 +9,7 @@ export interface IEventTotal {
     location?: string;
     date: Date;
     time: Date;
-    status: EventStatus | string;
+    status: EventStatus;
     totalRentalPrice: number;
     totalCostPrice: number;
     totalBillValue: number;

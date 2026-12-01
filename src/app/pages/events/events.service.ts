@@ -10,6 +10,7 @@ import { from, Observable, switchMap } from 'rxjs';
 import { IEmployeeService } from '../../core/models/employee-service';
 import { IEventEmployeeAssignment } from '../../core/models/event-employee';
 import { IEventBilling } from '../../core/models/event-billing';
+import { EventStatus } from '../../core/models/event-status';
 
 @Injectable({
     providedIn: 'root'
@@ -19,7 +20,7 @@ export class EventsService {
 
     public eventId$ = signal<string>('');
 
-    public eventStatus$ = signal<string>('');
+    public eventStatus$ = signal<EventStatus | ''>('');
 
     public isEventCompleted$ = signal<boolean>(false);
 
@@ -54,7 +55,7 @@ export class EventsService {
         return this.apiService.get<EventDetail>(`${this.PATH}/event-detail/${eventId}`);
     }
 
-    updateEventStatusById(eventId: string, status: string) {
+    updateEventStatusById(eventId: string, status: EventStatus) {
         return this.apiService.post(`${this.PATH}/event-detail/update-status`, { _id: eventId, status });
     }
 

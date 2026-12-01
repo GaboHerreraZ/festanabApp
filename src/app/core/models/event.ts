@@ -1,3 +1,5 @@
+import { EventStatus } from './event-status';
+
 export interface Event {
     _id?: string;
     customerId?: string;
@@ -7,5 +9,5 @@ export interface Event {
     location?: string;
     date?: Date;
     time?: Date;
-    status: string;
+    status: EventStatus;
 }

@@ -1,12 +1,9 @@
 import { Component, effect, inject, input, OnDestroy } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DatePickerModule } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
 import { TableSettings } from '../../../../../../core/models/table-setting';
 import { ActivatedRoute } from '@angular/router';
@@ -25,30 +22,14 @@ import { SettingService } from '../../../../../settings/settings.service';
 import { SelectChangeEvent, SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 import { IEmployeeService } from '../../../../../../core/models/employee-service';
+import { NotificationService } from '@core/services/notification';
+import { ConfirmService } from '@core/services/confirm';
 
 @Component({
     selector: 'app-employee-services',
-    imports: [
-        ButtonModule,
-        AutoCompleteModule,
-        SelectModule,
-        FormsModule,
-        Table,
-        CommonModule,
-        DatePickerModule,
-        InputTextModule,
-        DatePickerModule,
-        DialogModule,
-        ToastModule,
-        ConfirmDialogModule,
-        ToolbarModule,
-        InputNumberModule,
-        TextareaModule,
-        ReactiveFormsModule
-    ],
+    imports: [ButtonModule, AutoCompleteModule, SelectModule, FormsModule, Table, CommonModule, DatePickerModule, InputTextModule, DatePickerModule, DialogModule, ToolbarModule, InputNumberModule, TextareaModule, ReactiveFormsModule],
     templateUrl: './employee-services.html',
-    standalone: true,
-    providers: [MessageService, ConfirmationService]
+    standalone: true
 })
 export class EmployeeServices implements OnDestroy {
     refresh$ = new BehaviorSubject<void>(undefined);
@@ -61,11 +42,11 @@ export class EmployeeServices implements OnDestroy {
 
     settingService = inject(SettingService);
 
-    messageService = inject(MessageService);
+    private readonly notify = inject(NotificationService);
 
     employeeService = inject(EmployeeService);
 
-    confirmationService = inject(ConfirmationService);
+    private readonly confirm = inject(ConfirmService);
 
     detailTitle: string = '';
 
@@ -217,29 +198,17 @@ export class EmployeeServices implements OnDestroy {
     }
 
     deleteItem(item: IEmployeeService) {
-        this.confirmationService.confirm({
-            message: '¿Está seguro de eliminar el servicio ' + item.service + ' de ' + item.employee + '?',
-            header: 'Confirmar',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí',
-            rejectLabel: 'No',
-            accept: () => {
-                this.eventService
-                    .deleteEmployeeService(item._id)
-                    .pipe(takeUntil(this.destroy$))
-                    .subscribe({
-                        next: () => {
-                            this.messageService.add({
-                                severity: 'success',
-                                summary: 'Successful',
-                                detail: 'Registro eliminado correctamente',
-                                life: 3000
-                            });
+        this.confirm.delete(`el servicio ${item.service} de ${item.employee}`).subscribe(() => {
+            this.eventService
+                .deleteEmployeeService(item._id)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: () => {
+                        this.notify.success('Registro eliminado correctamente');
 
-                            this.refresh$.next();
-                        }
-                    });
-            }
+                        this.refresh$.next();
+                    }
+                });
         });
     }
 
@@ -258,14 +227,14 @@ export class EmployeeServices implements OnDestroy {
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
                     next: () => {
-                        this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Servicio guardado correctamente', life: 3000 });
+                        this.notify.success('Servicio guardado correctamente');
                         this.timeDialog = false;
                         this.resetForm();
 
                         this.refresh$.next();
                     },
                     error: (error: unknown) => {
-                        this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'No se pudo guardar el servicio'), life: 3000 });
+                        this.notify.error(apiErrorMessage(error, 'No se pudo guardar el servicio'));
                     }
                 });
 
@@ -277,7 +246,7 @@ export class EmployeeServices implements OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: () => {
-                    this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Servicio actualizado correctamente', life: 3000 });
+                    this.notify.success('Servicio actualizado correctamente');
                     this.refresh$.next();
                     this.timeDialog = false;
                     this.resetForm();

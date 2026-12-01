@@ -4,16 +4,18 @@ import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { TabsModule } from 'primeng/tabs';
 import { EventsService } from '../../events.service';
 import { IEventTotal } from '../../../../core/models/event-total';
+import { EVENT_STATUS_OPTIONS, EventStatus, eventStatusMeta, isEventStatus } from '@core/models/event-status';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
 import { exportToExcel } from '../../../../shared/utils/export-event';
-import { MaskPipe } from '../../../../shared/pipes/hide-maks';
+import { MaskPipe } from '@shared/pipes/mask.pipe';
 import { SelectChangeEvent, SelectModule } from 'primeng/select';
 import { FormsModule } from '@angular/forms';
-import { ConfirmationService, MessageService } from 'primeng/api';
-import { ToastModule } from 'primeng/toast';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { NotificationService } from '@core/services/notification';
+import { ConfirmService } from '@core/services/confirm';
+import { CopPipe } from '@shared/pipes/cop.pipe';
+import { LongDatePipe } from '@shared/pipes/long-date.pipe';
 
 const EMPTY_TOTALS: IEventTotal = {
     _id: '',
@@ -34,8 +36,7 @@ type ToggleableTotal = 'totalRentalPrice' | 'totalHourCost' | 'totalBillValue' |
 
 @Component({
     selector: 'app-event-detail',
-    imports: [TabsModule, RouterModule, CommonModule, ConfirmDialogModule, ButtonModule, TooltipModule, MaskPipe, SelectModule, FormsModule, ToastModule],
-    providers: [MessageService, ConfirmationService],
+    imports: [TabsModule, RouterModule, CommonModule, ButtonModule, TooltipModule, MaskPipe, SelectModule, FormsModule, CopPipe, LongDatePipe],
     standalone: true,
     templateUrl: './event-detail.html'
 })
@@ -43,16 +44,11 @@ export class EventDetail implements OnInit {
     private readonly activeRoute = inject(ActivatedRoute);
     private readonly router = inject(Router);
     private readonly destroyRef = inject(DestroyRef);
-    private readonly messageService = inject(MessageService);
-    private readonly confirmationService = inject(ConfirmationService);
+    private readonly notify = inject(NotificationService);
+    private readonly confirm = inject(ConfirmService);
     readonly eventService = inject(EventsService);
 
-    readonly eventStatus = [
-        { key: 'inQuote', value: 'En Cotización' },
-        { key: 'approved', value: 'Cotización Aprobada' },
-        { key: 'pending', value: 'Por Liquidar' },
-        { key: 'completed', value: 'Finalizado' }
-    ];
+    readonly eventStatus = EVENT_STATUS_OPTIONS;
 
     readonly tabs = [
         { route: 'quote', label: 'Cotización', icon: 'pi pi-calculator' },
@@ -69,6 +65,8 @@ export class EventDetail implements OnInit {
     });
 
     readonly isCompleted = computed(() => this.totalEvent().status === 'completed');
+
+    readonly statusBorder = computed(() => `2px solid ${eventStatusMeta(this.totalEvent().status).border}`);
 
     showTotals: Record<ToggleableTotal, boolean> = {
         totalRentalPrice: false,
@@ -91,18 +89,11 @@ export class EventDetail implements OnInit {
     }
 
     deleteEvent() {
-        this.confirmationService.confirm({
-            message: 'Se eliminarán todos los datos relacionados al evento, horas, gastos y cotizaciones ¿Está seguro de eliminar el evento: ' + this.totalEvent().description + '?',
-            header: 'Confirmar',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí',
-            rejectLabel: 'No',
-            accept: () => {
-                this.eventService.deleteEventById(this.eventService.eventId$()).subscribe(() => {
-                    this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Evento eliminado correctamente', life: 3000 });
-                    this.router.navigate(['/pages/events']);
-                });
-            }
+        this.confirm.confirm('Se eliminarán todos los datos relacionados al evento, horas, gastos y cotizaciones ¿Está seguro de eliminar el evento: ' + this.totalEvent().description + '?').subscribe(() => {
+            this.eventService.deleteEventById(this.eventService.eventId$()).subscribe(() => {
+                this.notify.success('Evento eliminado correctamente');
+                this.router.navigate(['/pages/events']);
+            });
         });
     }
 
@@ -126,12 +117,12 @@ export class EventDetail implements OnInit {
     }
 
     updateStatus(change: SelectChangeEvent) {
-        const status: string = change.value;
+        const status: EventStatus = change.value;
         this.eventService.updateEventStatusById(this.eventService.eventId$(), status).subscribe(() => {
             this.totalEvent.update((t) => ({ ...t, status }));
             this.eventService.eventStatus$.set(status);
             this.eventService.isEventCompleted$.set(status === 'completed');
-            this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Estado del evento actualizado correctamente', life: 3000 });
+            this.notify.success('Estado del evento actualizado correctamente');
         });
     }
 
@@ -140,7 +131,7 @@ export class EventDetail implements OnInit {
             .getTotalsByEventId(id)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe((totals) => {
-                const status = totals.status || 'inQuote';
+                const status: EventStatus = isEventStatus(totals.status) ? totals.status : 'inQuote';
                 this.totalEvent.set({ ...totals, status });
                 this.eventService.eventStatus$.set(status);
                 this.eventService.isEventCompleted$.set(status === 'completed');

@@ -63,10 +63,10 @@
                     <td [style.minWidth]="header.size">{{ item[header.id] }}</td>
                 }
                 @if (header.pipe === 'price' && !header.type) {
-                    <td [style.minWidth]="header.size">{{ item[header.id] | currency: 'COP' : 'symbol' : '1.0-0' }}</td>
+                    <td [style.minWidth]="header.size">{{ item[header.id] | cop }}</td>
                 }
                 @if (header.pipe === 'date' && !header.type) {
-                    <td [style.minWidth]="header.size">{{ item[header.id] | date: "d 'de' MMMM 'de' y" : 'es' }}</td>
+                    <td [style.minWidth]="header.size">{{ item[header.id] | longDate }}</td>
                 }
                 @if (header.type === 'boolean') {
                     <td [style.minWidth]="header.size">
@@ -82,10 +82,6 @@
                     </td>
                 }
             }
-
-            <!--   <td style="min-width: 12rem">{{ product.name }}</td>
-            <td style="min-width: 16rem">{{ product.quantity }}</td>
-            <td>{{ product.rentalPrice | currency: 'COP':'symbol':'1.0-0' }}</td> -->
         </tr>
     </ng-template>
     @if (tableSettings.includesTotal && footerValues) {
@@ -93,7 +89,7 @@
             <tr>
                 <td [attr.colspan]="hideActions && tableSettings.actions.length ? +footerValues.size - 1 : footerValues.size" class="text-right font-bold p-3 pb-0">Total</td>
                 @for (row of footerValues.values; track row.id) {
-                    <td class="font-bold p-3 pb-0">{{ row.id.includes('empty') ? '' : row.pipe === 'number' ? row.value : (row.value | currency: 'COP' : 'symbol' : '1.0-0') }}</td>
+                    <td class="font-bold p-3 pb-0">{{ row.id.includes('empty') ? '' : row.pipe === 'number' ? row.value : (row.value | cop) }}</td>
                 }
             </tr>
         </ng-template>

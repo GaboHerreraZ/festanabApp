@@ -11,12 +11,14 @@ import { FormsModule } from '@angular/forms';
 import { RadioButtonModule } from 'primeng/radiobutton';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
+import { CopPipe } from '@shared/pipes/cop.pipe';
+import { LongDatePipe } from '@shared/pipes/long-date.pipe';
 
 @Component({
     selector: 'app-table',
     templateUrl: './table.html',
     standalone: true,
-    imports: [CommonModule, TableModule, ButtonModule, TagModule, RadioButtonModule, FormsModule, IconFieldModule, InputIconModule, InputTextModule, CheckboxModule, TooltipModule]
+    imports: [CommonModule, TableModule, ButtonModule, TagModule, RadioButtonModule, FormsModule, IconFieldModule, InputIconModule, InputTextModule, CheckboxModule, TooltipModule, CopPipe, LongDatePipe]
 })
 export class Table {
     @Input() data: any[] = [];

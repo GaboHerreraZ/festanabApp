@@ -1,7 +1,6 @@
 @if (!eventService.isEventCompleted$()) {
     <div class="font-semibold text-xl mb-4 mt-5">Agregar Seccion</div>
 }
-<p-toast />
 
 @if (!eventService.isEventCompleted$()) {
     <div class="mt-2 flex flex-row gap-4">
@@ -99,5 +98,3 @@
         <p-button label="Guardar" icon="pi pi-check" (click)="!isUtilityItem ? saveItem() : saveUtility()" />
     </ng-template>
 </p-dialog>
-
-<p-confirmdialog [style]="{ width: '450px' }" />

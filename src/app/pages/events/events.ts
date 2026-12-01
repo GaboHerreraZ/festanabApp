@@ -8,12 +8,10 @@ import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { Table as TablePrime, TableModule } from 'primeng/table';
-import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
 import { Event as EventFesta } from '../../core/models/event';
 import { BehaviorSubject, catchError, debounceTime, distinctUntilChanged, of, Subject, switchMap, takeUntil } from 'rxjs';
 import { EventsService } from './events.service';
-import { MessageService } from 'primeng/api';
 import { DatePickerModule } from 'primeng/datepicker';
 import { TextareaModule } from 'primeng/textarea';
 import { Router } from '@angular/router';
@@ -25,6 +23,8 @@ import { TagModule } from 'primeng/tag';
 import { Table } from '../../shared/components/table/table';
 import { TableSettings } from '../../core/models/table-setting';
 import { SelectModule } from 'primeng/select';
+import { EVENT_STATUS_OPTIONS, eventStatusLabel, eventStatusSeverity } from '@core/models/event-status';
+import { NotificationService } from '@core/services/notification';
 
 @Component({
     selector: 'app-events',
@@ -42,41 +42,22 @@ import { SelectModule } from 'primeng/select';
         InputNumberModule,
         DialogModule,
         FormsModule,
-        ToastModule,
         DatePickerModule,
         TextareaModule,
         ReactiveFormsModule,
         SelectModule
     ],
     standalone: true,
-    templateUrl: './events.html',
-    providers: [MessageService]
+    templateUrl: './events.html'
 })
 export class Events {
-    eventStatus = [
-        {
-            key: 'inQuote',
-            value: 'En Cotización'
-        },
-        {
-            key: 'approved',
-            value: 'Cotización Aprobada'
-        },
-        {
-            key: 'pending',
-            value: 'Por Liquidar'
-        },
-        {
-            key: 'completed',
-            value: 'Finalizado'
-        }
-    ];
+    readonly eventStatus = EVENT_STATUS_OPTIONS;
 
     eventService = inject(EventsService);
 
     customerService = inject(CustomerService);
 
-    service = inject(MessageService);
+    private readonly notify = inject(NotificationService);
 
     destroy$ = new Subject<void>();
 
@@ -102,7 +83,7 @@ export class Events {
             this.eventService.getAllEvents(filters).pipe(
                 takeUntil(this.destroy$),
                 catchError(() => {
-                    this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cargar las cotizaciones.' });
+                    this.notify.error('No se pudo cargar las cotizaciones.');
                     return of([]);
                 })
             )
@@ -110,13 +91,6 @@ export class Events {
     );
 
     events = toSignal(this.events$, { initialValue: [] });
-
-    statusLabels: { [key: string]: string } = {
-        pending: 'Por Liquidar',
-        completed: 'Finalizado',
-        inQuote: 'En Cotización',
-        approved: 'Cotización Aprobada'
-    };
 
     form!: FormGroup;
 
@@ -201,8 +175,8 @@ export class Events {
             }
         ],
         events: {
-            getSeverity: (rowData: any) => (rowData?.status && this.getSeverity(rowData.status)) || 'info',
-            getSeverityLabel: (rowData: any) => this.statusLabels[rowData?.status] || 'En Cotización'
+            getSeverity: (rowData: any) => eventStatusSeverity(rowData?.status),
+            getSeverityLabel: (rowData: any) => eventStatusLabel(rowData?.status)
         }
     };
 
@@ -275,7 +249,7 @@ export class Events {
                     this.goEventDetail({ ...cloned, _id: cloned.eventId });
                 },
                 error: () => {
-                    this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo clonar el evento.' });
+                    this.notify.error('No se pudo clonar el evento.');
                 }
             });
     }
@@ -288,11 +262,11 @@ export class Events {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (data) => {
-                    this.service.add({ severity: 'success', summary: 'Successful', detail: 'Evento guardado correctamente.', life: 3000 });
+                    this.notify.success('Evento guardado correctamente.');
                     this.goEventDetail(data);
                 },
                 error: () => {
-                    this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo guardar el evento.' });
+                    this.notify.error('No se pudo guardar el evento.');
                 },
                 complete: () => {
                     this.eventDialog = false;
@@ -329,23 +303,5 @@ export class Events {
         }
 
         return this.customerService.getCustomerByName(term);
-    }
-
-    getSeverity(status: string) {
-        switch (status) {
-            case 'pending':
-                return 'danger';
-
-            case 'completed':
-                return 'success';
-
-            case 'approved':
-                return 'success';
-
-            case 'inQuote':
-                return 'info';
-        }
-
-        return 'info';
     }
 }

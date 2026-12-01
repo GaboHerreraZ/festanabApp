@@ -8,12 +8,13 @@ import { ImageModule } from 'primeng/image';
 import { PanelModule } from 'primeng/panel';
 import { TableSettings } from '../../core/models/table-setting';
 import { Table } from '../../shared/components/table/table';
-import { ToastModule } from 'primeng/toast';
+import { CopPipe } from '@shared/pipes/cop.pipe';
+import { LongDatePipe } from '@shared/pipes/long-date.pipe';
 
 @Component({
     selector: 'app-employee-billing',
     templateUrl: './employee-billing.html',
-    imports: [CommonModule, ImageModule, PanelModule, Table, ToastModule]
+    imports: [CommonModule, ImageModule, PanelModule, Table, CopPipe, LongDatePipe]
 })
 export class EmployeeBilling {
     activatedRoute = inject(ActivatedRoute);

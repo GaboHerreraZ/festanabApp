@@ -43,7 +43,7 @@
                             </div>
                             <div class="hidden md:flex flex-col text-right">
                                 <span class="text-xs uppercase text-gray-500">Total a Pagar</span>
-                                <span class="font-semibold">{{ employeeTotalAmount(emp) | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
+                                <span class="font-semibold">{{ employeeTotalAmount(emp) | cop }}</span>
                             </div>
                             @if (!eventService.isEventCompleted$()) {
                                 <p-button icon="pi pi-plus" label="Nuevo Registro" severity="secondary" size="small" (click)="openNewForEmployee(emp); $event.stopPropagation()" />
@@ -68,7 +68,7 @@
     @if (employeesHours().length) {
         <div class="mt-6 flex justify-end items-center gap-4 p-4 rounded-xl bg-gray-900 text-white">
             <span class="text-sm uppercase tracking-wider text-gray-300">Total del Evento</span>
-            <span class="font-bold text-2xl">{{ eventTotal() | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
+            <span class="font-bold text-2xl">{{ eventTotal() | cop }}</span>
         </div>
     }
 </div>
@@ -153,7 +153,3 @@
         <p-button label="Rechazar" icon="pi pi-check" severity="danger" (click)="confirmReject()" [disabled]="!rejectObservations.trim()" />
     </ng-template>
 </p-dialog>
-
-<p-toast />
-
-<p-confirmdialog [style]="{ width: '450px' }" />

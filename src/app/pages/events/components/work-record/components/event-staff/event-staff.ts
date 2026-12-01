@@ -1,11 +1,8 @@
 import { CommonModule } from '@angular/common';
 import { Component, computed, inject, input, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { AutoCompleteCompleteEvent, AutoCompleteModule, AutoCompleteSelectEvent } from 'primeng/autocomplete';
-import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
 import { BehaviorSubject, filter, map, Subject, switchMap, takeUntil } from 'rxjs';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -15,20 +12,21 @@ import { TableSettings } from '../../../../../../core/models/table-setting';
 import { IEmployee } from '../../../../../../core/models/employee';
 import { IEventEmployee } from '../../../../../../core/models/event-employee';
 import { apiErrorMessage } from '../../../../../../core/http/api-error';
+import { NotificationService } from '@core/services/notification';
+import { ConfirmService } from '@core/services/confirm';
 
 @Component({
     selector: 'app-event-staff',
     standalone: true,
-    imports: [CommonModule, FormsModule, ButtonModule, AutoCompleteModule, Table, ToolbarModule, ToastModule, ConfirmDialogModule],
-    providers: [MessageService, ConfirmationService],
+    imports: [CommonModule, FormsModule, ButtonModule, AutoCompleteModule, Table, ToolbarModule],
     templateUrl: './event-staff.html'
 })
 export class EventStaff implements OnDestroy {
     private destroy$ = new Subject<void>();
 
     eventService = inject(EventsService);
-    private messageService = inject(MessageService);
-    private confirmationService = inject(ConfirmationService);
+    private readonly notify = inject(NotificationService);
+    private readonly confirm = inject(ConfirmService);
 
     eventId = input<string>();
     employees = input<IEmployee[]>([]);
@@ -117,37 +115,30 @@ export class EventStaff implements OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: () => {
-                    this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Empleado asignado correctamente', life: 3000 });
+                    this.notify.success('Empleado asignado correctamente');
                     this.selectedEmployee = null;
                     this.refresh$.next();
                 },
                 error: (error: unknown) => {
-                    this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'No se pudo asignar el empleado'), life: 3000 });
+                    this.notify.error(apiErrorMessage(error, 'No se pudo asignar el empleado'));
                 }
             });
     }
 
     removeEmployee(item: any) {
-        this.confirmationService.confirm({
-            message: `¿Está seguro de eliminar a ${item.employee} del evento?`,
-            header: 'Confirmar',
-            icon: 'pi pi-exclamation-triangle',
-            acceptLabel: 'Sí',
-            rejectLabel: 'No',
-            accept: () => {
-                this.eventService
-                    .deleteEventEmployee(item._id)
-                    .pipe(takeUntil(this.destroy$))
-                    .subscribe({
-                        next: () => {
-                            this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Empleado eliminado correctamente', life: 3000 });
-                            this.refresh$.next();
-                        },
-                        error: () => {
-                            this.messageService.add({ severity: 'error', summary: 'Error', detail: 'No se pudo eliminar el empleado', life: 3000 });
-                        }
-                    });
-            }
+        this.confirm.confirm(`¿Está seguro de eliminar a ${item.employee} del evento?`).subscribe(() => {
+            this.eventService
+                .deleteEventEmployee(item._id)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: () => {
+                        this.notify.success('Empleado eliminado correctamente');
+                        this.refresh$.next();
+                    },
+                    error: () => {
+                        this.notify.error('No se pudo eliminar el empleado');
+                    }
+                });
         });
     }
 }

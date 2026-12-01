@@ -23,7 +23,7 @@
 
                 <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 pb-2 border-b border-gray-200">
                     <span class="font-bold text-base md:text-lg text-gray-800 min-w-[140px]">Fecha del Evento:</span>
-                    <span class="font-medium text-base md:text-lg text-gray-900"> {{ event.date | date: "d 'de' MMMM 'de' y" : 'es' }} — {{ event.time | date: 'h:mm a' }} </span>
+                    <span class="font-medium text-base md:text-lg text-gray-900"> {{ event.date | longDate }} — {{ event.time | date: 'h:mm a' }} </span>
                 </div>
 
                 <div class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 pb-2 border-b border-gray-200">
@@ -60,7 +60,7 @@
                 <h2 class="text-xl md:text-2xl font-semibold tracking-wide text-white">Costo Total</h2>
             </div>
 
-            <label class="font-extrabold text-3xl md:text-5xl text-white leading-none tracking-tight"> {{ event.totalRentalPrice | currency: 'COP' : 'symbol' : '1.0-0' }} </label>
+            <label class="font-extrabold text-3xl md:text-5xl text-white leading-none tracking-tight"> {{ event.totalRentalPrice | cop }} </label>
         </div>
     </div>
 

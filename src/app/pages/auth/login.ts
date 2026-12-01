@@ -8,14 +8,13 @@ import { PasswordModule } from 'primeng/password';
 import { RippleModule } from 'primeng/ripple';
 import { AppFloatingConfigurator } from '../../layout/component/app.floatingconfigurator';
 import { AuthService } from '../../core/services/auth';
-import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
+import { NotificationService } from '@core/services/notification';
 
 @Component({
     selector: 'app-login',
     standalone: true,
     imports: [ButtonModule, CheckboxModule, InputTextModule, PasswordModule, FormsModule, RouterModule, RippleModule, AppFloatingConfigurator, ToastModule],
-    providers: [MessageService],
     template: `
         <app-floating-configurator />
         <p-toast />
@@ -52,7 +51,7 @@ export class Login {
     loading = signal(false);
 
     authService = inject(AuthService);
-    messageService = inject(MessageService);
+    private readonly notify = inject(NotificationService);
 
     router = inject(Router);
 
@@ -63,7 +62,7 @@ export class Login {
             await this.authService.signIn(this.email, this.password);
             this.router.navigate(['/']);
         } catch {
-            this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Email o contraseña inválidos' });
+            this.notify.error('Email o contraseña inválidos');
         } finally {
             this.loading.set(false);
         }

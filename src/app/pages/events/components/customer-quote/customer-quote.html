@@ -1,4 +1,3 @@
-<p-toast />
 <div class="mt-5 card">
     <div class="font-semibold text-xl mb-4">Cotizaciones</div>
     @if (!eventService.isEventCompleted$()) {
@@ -10,4 +9,3 @@
     }
     <app-table [parentId]="''" [tableSettings]="tableSettings" [title]="'Administrar Cotizaciones'" [data]="quotes()" [hideActions]="eventService.isEventCompleted$()" />
 </div>
-<p-confirmdialog [style]="{ width: '450px' }" />

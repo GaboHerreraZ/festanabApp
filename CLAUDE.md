@@ -48,8 +48,10 @@ happens from this repo, including backend changes, so:
 - A feature spanning both sides needs **two commits, one per repo**. Backend check is
   `npm run build` in `../festanabApi` (strict TS; no tests, no linter there either).
 
-The three contract facts that shape most client code: every response is wrapped as `{ data: ... }`;
-most GETs return 201; and `verifyToken` is applied **per route**, with a deliberate set of public
+The three contract facts that shape most client code: every response is wrapped as `{ data: ... }`
+(deletes answer 204 with no body, so `ApiService` yields `undefined`); every body/param/query is
+validated with zod and failures come back as 400 `{ error: { message, details } }` that
+`apiErrorMessage()` already understands; and `verifyToken` is applied **per route**, with a deliberate set of public
 endpoints backing this app's unguarded pages (`/employee-hours-record`, `/customer-quotation/:id`,
 `/employee-billing/...`, and `debug-classify-hours`, whose `/debug` page now sits behind the login). Never add auth to one of those routes without
 checking which page breaks.

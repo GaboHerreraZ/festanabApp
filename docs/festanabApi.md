@@ -39,9 +39,11 @@ Mongo connection state without querying it.
 - **Every success response is `{ data: ... }`.** The client strips the envelope in `ApiService`
   (`core/services/api.ts`), so components receive the payload directly. One exception: `DELETE
   payment-receipt` answers 204 with no body, which `ApiService` maps to `undefined`.
-- **Most GETs return 201.** 47 handlers use `res.status(201)` vs 19 using 200 — including
-  plain reads like `get-events`. Harmless for the client, but don't "fix" it without
-  checking every caller.
+- **Status codes are uniform since Dec 2026:** reads and updates answer 200, creates 201,
+  deletes **204 with no body** (`ApiService` yields `undefined`, so never use a delete
+  response). `add-edit-*` answers 201 when it creates and 200 when it updates. Missing
+  resources are a real 404, not `data: null`; the one deliberate `null` is
+  `get-event-billing` for an event that has not been settled yet.
 - **Error body is `{ error: { message, details } }`** from `src/middleware/errorHandler.ts`,
   and `verifyToken`'s 401s use the same envelope. The handler maps Mongoose `ValidationError`
   / `CastError` / `BSONError` to 400, duplicate key to 409, oversized or malformed JSON to
@@ -50,9 +52,13 @@ Mongo connection state without querying it.
 - **Those errors reach components on the `error` channel** as an `HttpErrorResponse`.
   `apiErrorMessage()` in `core/http/api-error.ts` normalises the shapes below to a string for
   toasts; use it instead of reading `error.error.error.message`.
-- **Still inconsistent:** many controllers return validation failures inline as `{ message }`
-  (400) and the hour-overlap 409 is `{ message, conflict }`. `zod` is installed but unused —
-  validation is hand-written. Unifying these is planned work.
+- **Every body, param and query is validated with zod** (`validate()` middleware per route,
+  schemas in `src/components/<domain>/<domain>.schema.ts` and `src/shared/schemas/`).
+  Failures are 400 `{ error: { message: "Datos inválidos en 'campo': …", details: [{ path,
+  message }] } }`. Unknown fields are stripped, so a payload can no longer set `status` or
+  pay fields through `add-edit-*`; numbers and dates arrive coerced (`"123"` → `123`, ISO
+  strings → `Date`). The hour-overlap 409 is `{ error: { message, details: <conflicting
+  record> } }`; a duplicate staff assignment is also a 409 (unique index).
 - **The only non-trivial request body is the payment-receipt POST**, and it is base64 JSON
   (`{ fileName, mimeType, data }`), not multipart. `app.ts` applies `express.json({ limit:
   "6mb" })` only under `/api/event/payment-receipt` (everything else is capped at 100 kB),
@@ -105,7 +111,7 @@ still requires a token.
 | `saveItemSection` | `POST event-detail/:eventId/section/:sectionId/item` | token |
 | `deleteItem` | `DELETE event-detail/:eventId/section/:sectionId/item/:itemId` | token |
 | `editSectionDescription` | `POST edit-section` | token |
-| `updateAiuSection` | `POST update-aiu-section` | token |
+| `updateAiuSection` | `POST update-aiu-section` (body `{ eventId, sectionId, items }`) | token |
 | `deleteSection` | `DELETE delete-section/:eventId/:sectionId` | token |
 | `getBills` / `addEditBill` / `deleteBill` | `GET get-bills/:eventId`, `POST add-edit-bill`, `DELETE delete-bill/:id` | token |
 | `getHoursByEventId` | `GET get-hours-by-event-id/:eventId` | token |
@@ -120,12 +126,12 @@ still requires a token.
 | `getEmployeeServiceByEventId` / `addEmployeeService` / `editEmployeeService` / `deleteEmployeeService` | `.../get-employee-services-by-event-id/:eventId`, `add-employee-service`, `edit-employee-service`, `delete-employee-service/:id` | token |
 | `newCustomerQuote` / `getAllCustomerQuotes` / `deleteCustomerQuote` | `POST customer-quote/`, `GET customer-quotes/:eventId`, `DELETE delete-customer-quote/:id` | token |
 | `getCustomerQuote` | `GET get-customer-quote/:id` | **public** |
-| `setEventBilling` | `GET event-billing/:id` | token, **writes** |
+| `setEventBilling` | `POST event-billing/:id` (the old `GET` alias stays until this client is deployed) | token, **writes**, 201 |
 | `getEventBilling` | `GET get-event-billing/:id` | token; joins `paymentReceipt` |
 | `getEmployeeBilling` | `GET get-employee-billing/:eventId/:employeeId` | **public**; joins `paymentReceipt` |
 | `uploadPaymentReceipt` | `POST payment-receipt/:eventId/:employeeId` | token; base64 JSON body |
-| `deletePaymentReceipt` | `DELETE payment-receipt/:eventId/:employeeId` | token; **204**, no envelope |
-| `cloneEvent` | `GET clone-event/:eventId` | token, **writes** |
+| `deletePaymentReceipt` | `DELETE payment-receipt/:eventId/:employeeId` | token; 204 like every delete |
+| `cloneEvent` | `POST clone-event/:eventId` (the old `GET` alias stays until this client is deployed) | token, **writes**, 201 |
 | `deleteEventById` | `DELETE delete-event/:id` | token; transactional cascade over every `eventId` collection, 404 if the event does not exist |
 
 ### Other services
@@ -146,17 +152,19 @@ The `CrudService` methods are `list()`, `save()`, `remove(id)` and `search(term)
 
 ## GETs with write side effects
 
-Three routes mutate on GET. Don't prefetch or retry them casually:
+One route still mutates on GET, and two writes keep a temporary GET alias:
 
 - `GET event/event-detail/:eventId` — **creates** a seeded `EventDetail` with default Spanish
   sections ("Logistica", "Administración, Imprevistos y Utilidad") when none exists. It is an
-  atomic upsert backed by a unique index on `eventId`, so concurrent first loads are safe.
-- `GET event/event-billing/:id` (`setEventBilling`) — **replaces** the `EventBilling` snapshot
+  atomic upsert backed by a unique index on `eventId`, so concurrent first loads are safe and
+  a retry is harmless.
+- `POST event/event-billing/:id` (`setEventBilling`) — **replaces** the `EventBilling` snapshot
   in one atomic upsert (unique index on `event._id`). This is what `WorkRecord.settleEvent()`
   calls. Anything written *into* `event.billing[]` is destroyed here, which is exactly why
   payment receipts live in their own collection and are joined at read time: they survive a
-  re-settlement.
-- `GET event/clone-event/:eventId` — creates a new event.
+  re-settlement. The `GET` alias exists only so a client deployed before this change keeps
+  working; remove it once the client is on POST.
+- `POST event/clone-event/:eventId` — creates a new event (same temporary `GET` alias).
 
 ## Where a backend change goes
 

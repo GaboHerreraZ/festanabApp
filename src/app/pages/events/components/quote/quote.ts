@@ -140,7 +140,7 @@ export class Quote {
         );
 
         this.eventService
-            .updateAiuSection(sectionId, items)
+            .updateAiuSection(this.eventId(), sectionId, items)
             .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => {
                 this.updateSectionItems(sectionId, () => items);
@@ -157,8 +157,8 @@ export class Quote {
                 switchMap(() => this.eventService.deleteItem(this.eventId(), sectionId, item._id)),
                 takeUntilDestroyed(this.destroyRef)
             )
-            .subscribe((deletedItemId) => {
-                this.updateSectionItems(sectionId, (items) => items.filter((i) => i._id !== deletedItemId));
+            .subscribe(() => {
+                this.updateSectionItems(sectionId, (items) => items.filter((i) => i._id !== item._id));
                 this.eventService.refreshTotals();
                 this.notify.success('Item eliminado correctamente');
             });

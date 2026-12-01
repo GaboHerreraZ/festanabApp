@@ -25,7 +25,25 @@ export interface HourAmountsRow {
     total: number;
 }
 
-export const HOUR_AMOUNT_FIELDS = ['hrsOrd', 'valHrsOrd', 'hrsExtDia', 'valExtDia', 'hrsNoc', 'valHrsNoc', 'hrsExtNoc', 'valExtNoc', 'hrsDomDia', 'valDomDia', 'hrsExtDomDia', 'valExtDomDia', 'hrsDomNoc', 'valDomNoc', 'hrsExtDomNoc', 'valExtDomNoc', 'total'] as const;
+export const HOUR_AMOUNT_FIELDS = [
+    'hrsOrd',
+    'valHrsOrd',
+    'hrsExtDia',
+    'valExtDia',
+    'hrsNoc',
+    'valHrsNoc',
+    'hrsExtNoc',
+    'valExtNoc',
+    'hrsDomDia',
+    'valDomDia',
+    'hrsExtDomDia',
+    'valExtDomDia',
+    'hrsDomNoc',
+    'valDomNoc',
+    'hrsExtDomNoc',
+    'valExtDomNoc',
+    'total'
+] as const;
 
 /** Date, times, price per hour and every surcharge bucket, in the order the payroll screens show them. */
 export function hourColumns<T extends HourAmountsRow>(): TableColumn<T>[] {

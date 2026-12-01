@@ -152,8 +152,8 @@ export class EventsService {
         return this.apiService.post<boolean>(`${this.PATH}/edit-section`, { eventId, sectionId, description });
     }
 
-    updateAiuSection(sectionId: string, items: Item[]) {
-        return this.apiService.post<boolean>(`${this.PATH}/update-aiu-section`, { sectionId, items });
+    updateAiuSection(eventId: string, sectionId: string, items: Item[]) {
+        return this.apiService.post<boolean>(`${this.PATH}/update-aiu-section`, { eventId, sectionId, items });
     }
 
     deleteSection(eventId: string, sectionId: string) {
@@ -161,7 +161,7 @@ export class EventsService {
     }
 
     cloneEvent(eventId: string) {
-        return this.apiService.get<Event & { eventId: string }>(`${this.PATH}/clone-event/${eventId}`);
+        return this.apiService.post<Event & { eventId: string }>(`${this.PATH}/clone-event/${eventId}`, {});
     }
 
     deleteEventById(eventId: string) {
@@ -203,7 +203,7 @@ export class EventsService {
     }
 
     setEventBilling(eventId: string) {
-        return this.apiService.get(`${this.PATH}/event-billing/${eventId}`);
+        return this.apiService.post(`${this.PATH}/event-billing/${eventId}`, {});
     }
 
     getEventBilling(eventId: string) {

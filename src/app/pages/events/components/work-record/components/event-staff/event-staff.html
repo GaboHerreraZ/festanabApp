@@ -1,7 +1,7 @@
 <div class="card">
     <div class="font-semibold text-xl mb-4">Asignación de Personal</div>
 
-    @if (!isApproved()) {
+    @if (!canManageStaff()) {
         <div class="relative overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 via-sky-50 to-white shadow-sm p-8">
             <div class="absolute -top-12 -right-12 w-40 h-40 rounded-full bg-blue-200/40 blur-2xl"></div>
             <div class="absolute -bottom-16 -left-10 w-48 h-48 rounded-full bg-sky-200/40 blur-2xl"></div>

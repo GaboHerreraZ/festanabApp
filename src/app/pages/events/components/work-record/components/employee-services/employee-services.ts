@@ -218,7 +218,7 @@ export class EmployeeServices implements OnDestroy {
 
     deleteItem(item: IEmployeeService) {
         this.confirmationService.confirm({
-            message: '¿Está seguro de eliminar el registro de hora ' + item.employee + '?',
+            message: '¿Está seguro de eliminar el servicio ' + item.service + ' de ' + item.employee + '?',
             header: 'Confirmar',
             icon: 'pi pi-exclamation-triangle',
             acceptLabel: 'Sí',

@@ -186,7 +186,8 @@ export class Bills implements OnInit {
 
     constructor() {
         effect(() => {
-            this.getBills();
+            const id = this.eventId();
+            if (id) this.getBills(id);
         });
     }
 
@@ -288,8 +289,8 @@ export class Bills implements OnInit {
         });
     }
 
-    private getBills() {
-        this.eventService.getBills(this.eventId()).subscribe({
+    private getBills(eventId: string) {
+        this.eventService.getBills(eventId).subscribe({
             next: (bills) => {
                 this.bills.set(bills ?? []);
             }

@@ -37,7 +37,8 @@ export class EventStaff implements OnDestroy {
 
     eventId$ = toObservable(this.eventId);
 
-    isApproved = computed(() => this.eventService.eventStatus$() === 'approved');
+    /** Staff can be assigned once the customer approved the quote, including while settling and after completion. */
+    canManageStaff = computed(() => this.eventService.eventStatus$() !== 'inQuote');
 
     selectedEmployee: IEmployee | null = null;
     employeeSearch: IEmployee[] = [];

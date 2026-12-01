@@ -1,10 +1,11 @@
-// src/app/core/services/auth.service.ts
-import { Injectable, computed, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
 import { supabase } from '../lib/supabase.client';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
     private _token = signal<string | null>(null);
+
+    private readonly destroyRef = inject(DestroyRef);
 
     readonly sessionReady: Promise<void>;
 
@@ -25,13 +26,14 @@ export class AuthService {
     }
 
     private listenToAuthChanges() {
-        supabase.auth.onAuthStateChange((event, session) => {
+        const { data } = supabase.auth.onAuthStateChange((event, session) => {
             if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
                 this._token.set(session?.access_token ?? null);
             } else if (event === 'SIGNED_OUT') {
                 this._token.set(null);
             }
         });
+        this.destroyRef.onDestroy(() => data.subscription.unsubscribe());
     }
 
     readonly accessToken = computed(() => this._token());

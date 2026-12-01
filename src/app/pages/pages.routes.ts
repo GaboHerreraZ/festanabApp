@@ -11,6 +11,7 @@ import { CustomerQuote } from './events/components/customer-quote/customer-quote
 import { WorkRecord } from './events/components/work-record/work-record';
 
 export default [
+    { path: '', redirectTo: '/', pathMatch: 'full' },
     { path: 'inventory', component: Inventory },
     { path: 'employees', component: Employee },
     { path: 'customers', component: Customer },
@@ -23,6 +24,7 @@ export default [
         path: 'event-detail/:id',
         component: EventDetail,
         children: [
+            { path: '', redirectTo: 'quote', pathMatch: 'full' },
             {
                 path: 'quote',
                 component: Quote

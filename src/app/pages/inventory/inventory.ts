@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { IconFieldModule } from 'primeng/iconfield';
@@ -23,7 +23,7 @@ import { exportInventoryToExcel } from '../../shared/utils/export-inventory';
     imports: [CommonModule, ButtonModule, TextareaModule, InputTextModule, TableModule, ToolbarModule, IconFieldModule, InputIconModule, InputNumberModule, DialogModule, FormsModule, ToastModule],
     standalone: true,
     templateUrl: './inventory.html',
-    providers: [MessageService, ConfirmationService]
+    providers: [MessageService]
 })
 export class Inventory implements OnInit, OnDestroy {
     submitted: boolean = false;
@@ -40,10 +40,7 @@ export class Inventory implements OnInit, OnDestroy {
 
     inventoryService = inject(InventoryService);
 
-    constructor(
-        private service: MessageService,
-        private confirmationService: ConfirmationService
-    ) {}
+    constructor(private service: MessageService) {}
 
     ngOnInit() {
         this.loadData();
@@ -111,26 +108,6 @@ export class Inventory implements OnInit, OnDestroy {
     editProduct(product: Product) {
         this.product = { ...product };
         this.productDialog = true;
-    }
-
-    deleteProduct(product: Product) {
-        this.confirmationService.confirm({
-            message: '¿Estas seguro de eliminar ' + product.name + '?',
-            header: 'Confirmar',
-            acceptLabel: 'Si',
-            rejectLabel: 'No',
-            icon: 'pi pi-exclamation-triangle',
-            accept: () => {
-                // this.products.set(this.products().filter((val) => val.id !== product.id));
-                this.product = {};
-                this.service.add({
-                    severity: 'success',
-                    summary: 'Successful',
-                    detail: 'Product Deleted',
-                    life: 3000
-                });
-            }
-        });
     }
 
     private loadData() {

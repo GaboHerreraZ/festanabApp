@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
@@ -36,7 +36,7 @@ import { ToastModule } from 'primeng/toast';
                             <label for="password1" class="block text-surface-900 dark:text-surface-0 font-medium text-xl mb-2">Contraseña</label>
                             <p-password id="password1" [(ngModel)]="password" placeholder="Contraseña" [toggleMask]="true" styleClass="mb-4" [fluid]="true" [feedback]="false"></p-password>
 
-                            <p-button label="Iniciar Sesión" styleClass="w-full" [disabled]="!password || !email" (onClick)="singIn()"></p-button>
+                            <p-button label="Iniciar Sesión" styleClass="w-full" [disabled]="!password || !email || loading()" [loading]="loading()" (onClick)="signIn()"></p-button>
                         </div>
                     </div>
                 </div>
@@ -49,19 +49,23 @@ export class Login {
 
     password: string = '';
 
-    checked: boolean = false;
+    loading = signal(false);
 
     authService = inject(AuthService);
     messageService = inject(MessageService);
 
     router = inject(Router);
 
-    async singIn() {
+    async signIn() {
+        if (this.loading()) return;
+        this.loading.set(true);
         try {
             await this.authService.signIn(this.email, this.password);
             this.router.navigate(['/']);
-        } catch (error) {
-            this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Email o Contraseña invalida' });
+        } catch {
+            this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Email o contraseña inválidos' });
+        } finally {
+            this.loading.set(false);
         }
     }
 }

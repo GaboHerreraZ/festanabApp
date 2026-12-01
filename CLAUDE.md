@@ -172,8 +172,8 @@ before adding mutating UI.
   rotating it to the anon key as outstanding work; don't propagate it further.
 - `shared/utils/export-event.ts`: the first ~100 lines (an `xlsx`-based implementation) are commented
   out; the live export is `exportToExcel` using `exceljs` + `file-saver`. The `xlsx` dependency was removed.
-- `Inventory.deleteProduct` shows a success toast but never calls the API — and the backend has no
-  inventory delete route either, so finishing it is a two-repo change.
+- Inventory has no delete: the backend has no inventory delete route, and the client's fake
+  `deleteProduct` (toast without API call) was removed. Adding it is a two-repo change.
 - `/employee-hours-record` is unguarded but calls the token-protected `edit-hour` when editing an
   existing entry (`employee-hours-record.ts:236`), so employee edits 401. See the mismatch list in
   `docs/festanabApi.md`.

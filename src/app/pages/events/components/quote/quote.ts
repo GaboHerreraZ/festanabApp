@@ -207,7 +207,7 @@ export class Quote implements OnInit {
     constructor() {
         effect(() => {
             const eventId = this.eventId();
-            this.getEventId(eventId);
+            if (eventId) this.getEventId(eventId);
         });
 
         const suggestions$ = this.searchTerm$.pipe(

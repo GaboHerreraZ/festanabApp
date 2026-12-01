@@ -112,6 +112,7 @@ export class EmployeeHoursRecord implements OnDestroy {
     getEventStatusLabel(status: string): string {
         const map: Record<string, string> = {
             inQuote: 'En Cotización',
+            approved: 'Cotización Aprobada',
             pending: 'Por Liquidar',
             completed: 'Finalizado'
         };
@@ -119,7 +120,7 @@ export class EmployeeHoursRecord implements OnDestroy {
     }
 
     getEventStatusSeverity(status: string): 'info' | 'warn' | 'success' {
-        if (status === 'completed') return 'success';
+        if (status === 'completed' || status === 'approved') return 'success';
         if (status === 'pending') return 'warn';
         return 'info';
     }

@@ -6,7 +6,7 @@
     <div class="font-semibold text-xl mb-4">Empleados</div>
     <p-toolbar styleClass="mb-6">
         <ng-template #start>
-            <p-button label="Agregar Empleado" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="employeeDialog = true" />
+            <p-button label="Agregar Empleado" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="openNew()" />
         </ng-template>
     </p-toolbar>
     <app-table [parentId]="''" [tableSettings]="tableSettings" [title]="'Administrar Empleados'" [data]="lEmployees" />

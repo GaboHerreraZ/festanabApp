@@ -22,17 +22,47 @@ interface MenuChangeEvent {
     routeEvent?: boolean;
 }
 
+/** Only the user-facing preferences survive a reload. */
+type PersistedConfig = Pick<layoutConfig, 'darkTheme' | 'menuMode'>;
+
+const STORAGE_KEY = 'festanab.layout';
+
+const DEFAULT_CONFIG: layoutConfig = {
+    preset: 'Aura',
+    primary: 'emerald',
+    surface: null,
+    darkTheme: false,
+    menuMode: 'static'
+};
+
+function readPersistedConfig(): PersistedConfig {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw) as PersistedConfig;
+        return {
+            ...(typeof parsed.darkTheme === 'boolean' ? { darkTheme: parsed.darkTheme } : {}),
+            ...(typeof parsed.menuMode === 'string' ? { menuMode: parsed.menuMode } : {})
+        };
+    } catch {
+        return {};
+    }
+}
+
+function writePersistedConfig(config: layoutConfig): void {
+    try {
+        const persisted: PersistedConfig = { darkTheme: config.darkTheme, menuMode: config.menuMode };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(persisted));
+    } catch {
+        // Storage unavailable (private mode, quota): the preference just does not survive the reload.
+    }
+}
+
 @Injectable({
     providedIn: 'root'
 })
 export class LayoutService {
-    _config: layoutConfig = {
-        preset: 'Aura',
-        primary: 'emerald',
-        surface: null,
-        darkTheme: false,
-        menuMode: 'static'
-    };
+    _config: layoutConfig = { ...DEFAULT_CONFIG, ...readPersistedConfig() };
 
     _state: LayoutState = {
         staticMenuDesktopInactive: false,
@@ -62,7 +92,7 @@ export class LayoutService {
 
     overlayOpen$ = this.overlayOpen.asObservable();
 
-    theme = computed(() => (this.layoutConfig()?.darkTheme ? 'light' : 'dark'));
+    theme = computed(() => (this.layoutConfig()?.darkTheme ? 'dark' : 'light'));
 
     isSidebarActive = computed(() => this.layoutState().overlayMenuActive || this.layoutState().staticMenuMobileActive);
 
@@ -79,6 +109,9 @@ export class LayoutService {
     private initialized = false;
 
     constructor() {
+        // Apply the restored theme immediately, without the view transition.
+        this.toggleDarkMode(this._config);
+
         effect(() => {
             const config = this.layoutConfig();
             if (config) {
@@ -165,6 +198,7 @@ export class LayoutService {
 
     onConfigUpdate() {
         this._config = { ...this.layoutConfig() };
+        writePersistedConfig(this._config);
         this.configUpdate.next(this.layoutConfig());
     }
 

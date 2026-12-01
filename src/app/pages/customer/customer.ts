@@ -92,6 +92,8 @@ export class Customer implements OnDestroy {
         if (row) {
             const { name, nit, _id } = row.item;
             this.form.setValue({ _id, name, nit });
+        } else {
+            this.form.reset({ _id: '', name: '', nit: '' });
         }
         this.customerDialog = true;
     }
@@ -113,11 +115,11 @@ export class Customer implements OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: () => {
-                    this.service.add({ severity: 'success', summary: 'Successful', detail: 'Empleado guardado correctamente.', life: 3000 });
+                    this.service.add({ severity: 'success', summary: 'Successful', detail: 'Cliente guardado correctamente.', life: 3000 });
                     this.refresh$.next();
                 },
                 error: () => {
-                    this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo guardar el Empleado.' });
+                    this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo guardar el cliente.' });
                 },
                 complete: () => {
                     this.customerDialog = false;

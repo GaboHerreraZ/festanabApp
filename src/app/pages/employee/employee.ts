@@ -127,12 +127,17 @@ export class Employee implements OnInit, OnDestroy {
                     this.refresh$.next();
                 },
                 error: () => {
-                    this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo guardar el Empleado.' });
+                    this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo guardar el empleado.' });
                 },
                 complete: () => {
                     this.employeeDialog = false;
                 }
             });
+    }
+
+    openNew() {
+        this.form.reset({ _id: '', name: '', cc: '', hourPrice: '' });
+        this.employeeDialog = true;
     }
 
     editEmployee(employee: any) {

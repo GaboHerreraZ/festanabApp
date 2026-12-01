@@ -392,7 +392,7 @@ export class EventBilling {
         this.messageService.add({
             severity: 'success',
             summary: 'OK',
-            detail: 'Comprobante de pago copiado al portapapeles',
+            detail: 'Link del comprobante copiado al portapapeles',
             life: 3000
         });
     }

@@ -91,7 +91,7 @@ export class Module implements OnDestroy {
 
         this.settingService.addEditModule(data).subscribe({
             next: () => {
-                this.service.add({ severity: 'success', summary: 'Successful', detail: 'Módule guardado correctamente.', life: 3000 });
+                this.service.add({ severity: 'success', summary: 'Successful', detail: 'Módulo guardado correctamente.', life: 3000 });
                 this.refresh$.next();
                 this.moduleDialog = false;
                 this.form.reset();

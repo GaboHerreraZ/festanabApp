@@ -190,12 +190,12 @@ export class Events {
                 action: (row: any) => this.editEvent(row.item)
             },
             {
-                id: 'delete',
+                id: 'detail',
                 icon: 'pi pi-pen-to-square',
                 action: (rowData: any) => this.goEventDetail(rowData.item)
             },
             {
-                id: 'delete',
+                id: 'clone',
                 icon: 'pi pi-clone',
                 action: (rowData: any) => this.clone(rowData.item)
             }

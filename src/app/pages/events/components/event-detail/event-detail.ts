@@ -1,4 +1,5 @@
-import { Component, effect, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { TabsModule } from 'primeng/tabs';
 import { EventsService } from '../../events.service';
@@ -14,6 +15,23 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 
+const EMPTY_TOTALS: IEventTotal = {
+    _id: '',
+    date: new Date(),
+    description: '',
+    name: '',
+    owner: '',
+    phoneNumber: 0,
+    time: new Date(),
+    totalBillValue: 0,
+    totalCostPrice: 0,
+    totalHourCost: 0,
+    totalRentalPrice: 0,
+    status: 'inQuote'
+};
+
+type ToggleableTotal = 'totalRentalPrice' | 'totalHourCost' | 'totalBillValue' | 'utility';
+
 @Component({
     selector: 'app-event-detail',
     imports: [TabsModule, RouterModule, CommonModule, ConfirmDialogModule, ButtonModule, TooltipModule, MaskPipe, SelectModule, FormsModule, ToastModule],
@@ -22,62 +40,37 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
     templateUrl: './event-detail.html'
 })
 export class EventDetail implements OnInit {
-    activeRoute = inject(ActivatedRoute);
-    messageService = inject(MessageService);
-    confirmationService = inject(ConfirmationService);
+    private readonly activeRoute = inject(ActivatedRoute);
+    private readonly router = inject(Router);
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly messageService = inject(MessageService);
+    private readonly confirmationService = inject(ConfirmationService);
+    readonly eventService = inject(EventsService);
 
-    status: string = 'inQuote';
-
-    eventStatus = [
-        {
-            key: 'inQuote',
-            value: 'En Cotización'
-        },
-        {
-            key: 'approved',
-            value: 'Cotización Aprobada'
-        },
-        {
-            key: 'pending',
-            value: 'Por Liquidar'
-        },
-        {
-            key: 'completed',
-            value: 'Finalizado'
-        }
+    readonly eventStatus = [
+        { key: 'inQuote', value: 'En Cotización' },
+        { key: 'approved', value: 'Cotización Aprobada' },
+        { key: 'pending', value: 'Por Liquidar' },
+        { key: 'completed', value: 'Finalizado' }
     ];
-    eventService = inject(EventsService);
-    utility = signal<number>(0);
 
-    router = inject(Router);
-
-    totalEvent: IEventTotal = {
-        _id: '',
-        date: new Date(),
-        description: '',
-        name: '',
-        owner: '',
-        phoneNumber: 0,
-        time: new Date(),
-        totalBillValue: 0,
-        totalCostPrice: 0,
-        totalHourCost: 0,
-        totalRentalPrice: 0,
-        status: ''
-    };
-
-    get isCompleted(): boolean {
-        return this.totalEvent.status === 'completed';
-    }
-
-    tabs = [
+    readonly tabs = [
         { route: 'quote', label: 'Cotización', icon: 'pi pi-calculator' },
         { route: 'bills', label: 'Gastos', icon: 'pi pi-receipt' },
         { route: 'work-record', label: 'Registro de Trabajo', icon: 'pi pi-calendar-clock' },
-        { route: 'customer-quote', label: 'Historial Cotizaciones Cliente', icon: 'pi receipt' }
+        { route: 'customer-quote', label: 'Historial Cotizaciones Cliente', icon: 'pi pi-receipt' }
     ];
 
-    showTotals = {
+    readonly totalEvent = signal<IEventTotal>(EMPTY_TOTALS);
+
+    readonly utility = computed(() => {
+        const t = this.totalEvent();
+        return t.totalRentalPrice - t.totalHourCost - t.totalBillValue;
+    });
+
+    readonly isCompleted = computed(() => this.totalEvent().status === 'completed');
+
+    showTotals: Record<ToggleableTotal, boolean> = {
         totalRentalPrice: false,
         totalHourCost: false,
         totalBillValue: false,
@@ -87,34 +80,26 @@ export class EventDetail implements OnInit {
     constructor() {
         effect(() => {
             const id = this.eventService.eventId$();
-            this.getEventDetail(id);
+            if (id) this.loadTotals(id);
         });
     }
 
     ngOnInit(): void {
-        this.router.navigate(['quote'], { relativeTo: this.activeRoute });
-        this.activeRoute.params.subscribe((params) => {
-            const { id } = params;
-            this.eventService.eventId$.set(id);
+        this.activeRoute.params.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+            this.eventService.eventId$.set(params['id']);
         });
     }
 
     deleteEvent() {
-        const self = this;
         this.confirmationService.confirm({
-            message: 'Se eliminarán todos los datos relacionados al evento, horas, gastos y cotizaciones ¿Está seguro de eliminar el evento: ' + self.totalEvent.description + '?',
+            message: 'Se eliminarán todos los datos relacionados al evento, horas, gastos y cotizaciones ¿Está seguro de eliminar el evento: ' + this.totalEvent().description + '?',
             header: 'Confirmar',
             icon: 'pi pi-exclamation-triangle',
             acceptLabel: 'Sí',
             rejectLabel: 'No',
             accept: () => {
                 this.eventService.deleteEventById(this.eventService.eventId$()).subscribe(() => {
-                    this.messageService.add({
-                        severity: 'success',
-                        summary: 'Successful',
-                        detail: 'Evento eliminado correctamente',
-                        life: 3000
-                    });
+                    this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Evento eliminado correctamente', life: 3000 });
                     this.router.navigate(['/pages/events']);
                 });
             }
@@ -123,11 +108,12 @@ export class EventDetail implements OnInit {
 
     exportEvent() {
         this.eventService.getEventById(this.eventService.eventId$()).subscribe((event) => {
+            const totals = this.totalEvent();
             const exportData = {
-                description: this.totalEvent.description,
-                date: this.totalEvent.date,
-                time: this.totalEvent.time,
-                owner: this.totalEvent.owner,
+                description: totals.description,
+                date: totals.date,
+                time: totals.time,
+                owner: totals.owner,
                 sections: event.section.filter((s) => s.type === 'client')
             };
 
@@ -135,38 +121,29 @@ export class EventDetail implements OnInit {
         });
     }
 
-    toggle(event: boolean, total: 'totalRentalPrice' | 'totalHourCost' | 'totalBillValue' | 'utility') {
-        this.showTotals = {
-            ...this.showTotals,
-            [total]: event
-        };
+    toggle(visible: boolean, total: ToggleableTotal) {
+        this.showTotals = { ...this.showTotals, [total]: visible };
     }
 
-    updateStatus(status: SelectChangeEvent) {
-        this.eventService.updateEventStatusById(this.eventService.eventId$(), status.value).subscribe(() => {
-            this.totalEvent.status = status.value;
-            this.eventService.eventStatus$.set(status.value);
-            this.eventService.isEventCompleted$.set(status.value === 'completed');
-            this.messageService.add({
-                severity: 'success',
-                summary: 'Successful',
-                detail: 'Cotización eliminada correctamente',
-                life: 3000
+    updateStatus(change: SelectChangeEvent) {
+        const status: string = change.value;
+        this.eventService.updateEventStatusById(this.eventService.eventId$(), status).subscribe(() => {
+            this.totalEvent.update((t) => ({ ...t, status }));
+            this.eventService.eventStatus$.set(status);
+            this.eventService.isEventCompleted$.set(status === 'completed');
+            this.messageService.add({ severity: 'success', summary: 'Éxito', detail: 'Estado del evento actualizado correctamente', life: 3000 });
+        });
+    }
+
+    private loadTotals(id: string) {
+        this.eventService
+            .getTotalsByEventId(id)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((totals) => {
+                const status = totals.status || 'inQuote';
+                this.totalEvent.set({ ...totals, status });
+                this.eventService.eventStatus$.set(status);
+                this.eventService.isEventCompleted$.set(status === 'completed');
             });
-        });
-    }
-
-    private getEventDetail(id: string) {
-        if (!id) {
-            return;
-        }
-
-        return this.eventService.getTotalsByEventId(id).subscribe((totals) => {
-            this.totalEvent = totals;
-            this.totalEvent.status = this.totalEvent.status || 'inQuote';
-            this.eventService.eventStatus$.set(this.totalEvent.status);
-            this.eventService.isEventCompleted$.set(this.totalEvent.status === 'completed');
-            this.utility.set(this.totalEvent.totalRentalPrice - this.totalEvent.totalHourCost - this.totalEvent.totalBillValue);
-        });
     }
 }

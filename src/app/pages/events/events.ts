@@ -280,6 +280,6 @@ export class Events {
             return of([]);
         }
 
-        return this.customerService.getCustomerByName(term);
+        return this.customerService.search(term);
     }
 }

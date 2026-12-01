@@ -1,156 +1,42 @@
-import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, OnInit } from '@angular/core';
-import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { FormBuilder, Validators } from '@angular/forms';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { Table as TableModel, TableModule } from 'primeng/table';
-import { ToolbarModule } from 'primeng/toolbar';
-import { IEmployee } from '../../core/models/employee';
-import { BehaviorSubject, catchError, of, switchMap } from 'rxjs';
+import { IEmployee } from '@core/models/employee';
+import { TableSettings } from '@core/models/table-setting';
+import { CRUD_IMPORTS } from '@shared/crud/crud-imports';
+import { createCrudList } from '@shared/crud/crud-list';
 import { EmployeeService } from './employee.service';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { TableSettings } from '../../core/models/table-setting';
-import { Table } from '../../shared/components/table/table';
-import { NotificationService } from '@core/services/notification';
-import { ConfirmService } from '@core/services/confirm';
 
 @Component({
     selector: 'app-employee',
-    imports: [CommonModule, Table, ButtonModule, InputTextModule, TableModule, ToolbarModule, IconFieldModule, InputIconModule, InputNumberModule, DialogModule, FormsModule, ReactiveFormsModule],
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [...CRUD_IMPORTS, InputNumberModule],
     templateUrl: './employee.html'
 })
-export class Employee implements OnInit {
-    private readonly destroyRef = inject(DestroyRef);
+export class Employee {
+    readonly form = inject(FormBuilder).nonNullable.group({
+        name: ['', Validators.required],
+        cc: ['', Validators.required],
+        hourPrice: [0, [Validators.required, Validators.min(1)]]
+    });
 
-    form!: FormGroup;
-    refresh$ = new BehaviorSubject<void>(undefined);
-    employeeDialog: boolean = false;
+    readonly crud = createCrudList<IEmployee>({
+        api: inject(EmployeeService),
+        form: this.form,
+        labels: { one: 'el empleado', saved: 'Empleado guardado correctamente.', deleted: 'Empleado eliminado correctamente', loadFailed: 'No se pudo cargar el listado de empleados.' }
+    });
 
-    employeeService = inject(EmployeeService);
-    private readonly confirm = inject(ConfirmService);
-
-    private readonly notify = inject(NotificationService);
-    employeesList$ = this.refresh$.pipe(
-        switchMap(() =>
-            this.employeeService.getAllEmployee().pipe(
-                catchError(() => {
-                    this.notify.error('No se pudo cargar el listado de empleados.');
-                    return of([]);
-                })
-            )
-        )
-    );
-    employeesList = toSignal(this.employeesList$, { initialValue: [] });
-
-    tableSettings: TableSettings<IEmployee> = {
-        globalFilters: ['name', 'cc', 'hourPrice'],
+    readonly tableSettings: TableSettings<IEmployee> = {
+        globalFilters: ['name', 'cc'],
         columns: [
-            {
-                field: 'name',
-                title: 'Nombre',
-                width: '16rem'
-            },
-            {
-                field: 'cc',
-                title: 'Cédula',
-                width: '16rem'
-            },
-            {
-                format: 'cop',
-                field: 'hourPrice',
-                title: 'Precio Hora',
-                width: '16rem'
-            }
+            { field: 'name', title: 'Nombre', width: '16rem' },
+            { field: 'cc', title: 'Cédula', width: '16rem' },
+            { field: 'hourPrice', title: 'Precio Hora', width: '16rem', format: 'cop' }
         ],
         actions: [
-            {
-                id: 'edit',
-                icon: 'pi pi-pencil',
-                action: (row) => this.editEmployee(row)
-            },
-            {
-                id: 'delete',
-                icon: 'pi pi-trash',
-                action: (row) => this.deleteEmployee(row)
-            }
+            { id: 'edit', icon: 'pi pi-pencil', action: (row) => this.crud.edit(row) },
+            { id: 'delete', icon: 'pi pi-trash', action: (row) => this.crud.remove(row, row.name) }
         ]
     };
-
-    constructor(private fb: FormBuilder) {}
-
-    ngOnInit() {
-        this.loadData();
-    }
-
-    onGlobalFilter(table: TableModel, event: Event) {
-        table.filterGlobal((event.target as HTMLInputElement).value, 'contains');
-    }
-
-    saveEmployee() {
-        const { name, cc, hourPrice, _id } = this.form.value;
-
-        const employee: IEmployee = {
-            name,
-            cc,
-            hourPrice,
-            _id
-        };
-
-        this.employeeService
-            .addEditEmployee(employee)
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-                next: () => {
-                    this.notify.success('Empleado guardado correctamente.');
-                    this.refresh$.next();
-                },
-                error: () => {
-                    this.notify.error('No se pudo guardar el empleado.');
-                },
-                complete: () => {
-                    this.employeeDialog = false;
-                }
-            });
-    }
-
-    openNew() {
-        this.form.reset({ _id: '', name: '', cc: '', hourPrice: '' });
-        this.employeeDialog = true;
-    }
-
-    editEmployee(employee: IEmployee) {
-        const { name, cc, hourPrice, _id } = employee;
-        this.form.setValue({ _id, name, cc, hourPrice });
-        this.employeeDialog = true;
-    }
-
-    private loadData() {
-        this.setForm();
-    }
-
-    private deleteEmployee(employee: IEmployee) {
-        this.confirm.delete('el empleado', employee.name).subscribe(() => {
-            this.employeeService
-                .deleteEmployee(employee._id!)
-                .pipe(takeUntilDestroyed(this.destroyRef))
-                .subscribe(() => {
-                    this.notify.success('Empleado eliminado correctamente');
-                    this.refresh$.next();
-                });
-        });
-    }
-
-    private setForm() {
-        this.form = this.fb.group({
-            _id: [''],
-            name: ['', Validators.required],
-            hourPrice: ['', Validators.required],
-            cc: ['', Validators.required]
-        });
-    }
 }

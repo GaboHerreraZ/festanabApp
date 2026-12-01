@@ -13,7 +13,7 @@ import { EventDetail, Item, Section } from '@core/models/event-detail.model';
 import { IModule } from '@core/models/module';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
-import { SettingService } from '../../../settings/settings.service';
+import { ModuleService } from '../../../settings/module.service';
 import { EventsService } from '../../events.service';
 import { AIU_UTILITY_ITEM, applyAiuRates } from './aiu';
 import { adminSectionTable, clientSectionTable } from './quote-table-settings';
@@ -31,7 +31,7 @@ const EMPTY_DETAIL: EventDetail = { _id: '', eventId: '', section: [] };
 })
 export class Quote {
     private readonly destroyRef = inject(DestroyRef);
-    private readonly settingService = inject(SettingService);
+    private readonly moduleService = inject(ModuleService);
     private readonly notify = inject(NotificationService);
     private readonly confirm = inject(ConfirmService);
     readonly eventService = inject(EventsService);
@@ -39,7 +39,7 @@ export class Quote {
     readonly eventId = this.eventService.eventId$;
     readonly isCompleted = this.eventService.isEventCompleted$;
 
-    readonly modules = toSignal(this.settingService.getAllModule(), { initialValue: [] as IModule[] });
+    readonly modules = toSignal(this.moduleService.list(), { initialValue: [] as IModule[] });
     selectedModule: IModule | null = null;
 
     readonly eventDetail = signal<EventDetail>(EMPTY_DETAIL);

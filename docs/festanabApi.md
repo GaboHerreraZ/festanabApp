@@ -127,13 +127,16 @@ still requires a token.
 | Service | Routes | Notes |
 | --- | --- | --- |
 | `DashboardService` (`event/dashboard`) | `cards`, `monthly-events`, `monthly-utility`, `monthly-hours` | token; the only handlers that return 200 |
-| `InventoryService` (`inventory`) | `get-inventory`, `get-inventory-by-name/:name`, `add-edit-item` | token; **no delete route exists** |
-| `EmployeeService` (`employee`) | `get-employees`, `add-edit-employee`, `delete-employee/:id` | token |
-| `CustomerService` (`customer`) | `get-customers`, `add-edit-customer`, `get-customer-by-name/:name`, `delete-customer/:id` | token |
-| `SettingService` (`util` + `setting`) | `util/module/*`, `util/services/*`, `GET|POST setting/setting` | token; `setting/setting` is a singleton document |
+| `InventoryService` (`inventory`, a `CrudService`) | `get-inventory`, `get-inventory-by-name/:name`, `add-edit-item` | token; **no delete route exists**, so `remove()` throws |
+| `EmployeeService` (`employee`, a `CrudService`) | `get-employees`, `add-edit-employee`, `delete-employee/:id` | token |
+| `CustomerService` (`customer`, a `CrudService`) | `get-customers`, `add-edit-customer`, `get-customer-by-name/:name`, `delete-customer/:id` | token |
+| `ModuleService` (`util/module`, a `CrudService`) | `all`, `add-edit-module`, `delete-module/:id` | token |
+| `ServiceCatalogService` (`util/services`, a `CrudService`) | `all`, `add-edit-service`, `delete-service/:id` | token |
+| `SettingsService` (`setting`) | `GET|POST setting/setting` | token; singleton document |
 
 `add-edit-*` POSTs handle both create and update, branching on whether `_id` is present in
-the body — which is why this app's services send `_id: x._id || undefined`.
+the body — which is why `CrudService.save()` sends `_id: entity._id || undefined` plus the whitelisted `fields`.
+The `CrudService` methods are `list()`, `save()`, `remove(id)` and `search(term)`.
 
 ## GETs with write side effects
 

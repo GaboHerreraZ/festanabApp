@@ -1,37 +1,39 @@
-import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormsModule } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { FormBuilder, Validators } from '@angular/forms';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { ToolbarModule } from 'primeng/toolbar';
-import { InventoryService } from './inventory.service';
-import { Product } from '../../core/models/product';
 import { TextareaModule } from 'primeng/textarea';
-import { exportInventoryToExcel } from '../../shared/utils/export-inventory';
-import { NotificationService } from '@core/services/notification';
-import { Table } from '@shared/components/table/table';
+import { Product } from '@core/models/product';
 import { TableSettings } from '@core/models/table-setting';
+import { NotificationService } from '@core/services/notification';
+import { CRUD_IMPORTS } from '@shared/crud/crud-imports';
+import { createCrudList } from '@shared/crud/crud-list';
+import { exportInventoryToExcel } from '@shared/utils/export-inventory';
+import { InventoryService } from './inventory.service';
 
 @Component({
     selector: 'app-inventory',
-    imports: [CommonModule, ButtonModule, TextareaModule, InputTextModule, Table, ToolbarModule, InputNumberModule, DialogModule, FormsModule],
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [...CRUD_IMPORTS, InputNumberModule, TextareaModule],
     templateUrl: './inventory.html'
 })
-export class Inventory implements OnInit {
-    private readonly destroyRef = inject(DestroyRef);
+export class Inventory {
+    private readonly notify = inject(NotificationService);
 
-    submitted: boolean = false;
+    readonly form = inject(FormBuilder).nonNullable.group({
+        name: ['', Validators.required],
+        quantity: [0, [Validators.required, Validators.min(1)]],
+        rentalPrice: [0, [Validators.required, Validators.min(1)]],
+        description: ['']
+    });
 
-    product!: Product;
+    readonly crud = createCrudList<Product>({
+        api: inject(InventoryService),
+        form: this.form,
+        labels: { one: 'el producto', saved: 'Producto guardado correctamente.', deleted: 'Producto eliminado correctamente', loadFailed: 'No se pudo cargar el inventario.' }
+    });
 
-    productDialog: boolean = false;
-
-    products = signal<Product[]>([]);
-
+    // No delete action: the API has no inventory delete route (see CLAUDE.md, known rough edges).
     readonly tableSettings: TableSettings<Product> = {
         recordLabel: 'productos',
         globalFilters: ['name'],
@@ -41,81 +43,14 @@ export class Inventory implements OnInit {
             { field: 'rentalPrice', title: 'Precio Alquiler', width: '10rem', format: 'cop' },
             { field: 'description', title: 'Descripción', width: '16rem', sortable: false }
         ],
-        actions: [{ id: 'edit', icon: 'pi pi-pencil', action: (product) => this.editProduct(product) }]
+        actions: [{ id: 'edit', icon: 'pi pi-pencil', action: (product) => this.crud.edit(product) }]
     };
-    inventoryService = inject(InventoryService);
-
-    private readonly notify = inject(NotificationService);
-
-    ngOnInit() {
-        this.getAllInventory();
-    }
-
-    openNew() {
-        this.product = {};
-        this.submitted = false;
-        this.productDialog = true;
-    }
-
-    hideDialog() {
-        this.productDialog = false;
-        this.submitted = false;
-    }
-
-    saveProduct() {
-        this.submitted = true;
-        let _products = this.products();
-        if (!this.product.name?.trim() || !this.product.quantity || !this.product.rentalPrice) {
-            return;
-        }
-
-        this.inventoryService.addNewProduct(this.product).subscribe({
-            next: (saved) => {
-                this.notify.success('Producto guardado correctamente.');
-
-                const exist = _products.some((item) => item._id === saved._id);
-                if (exist) {
-                    _products = _products.map((item) => (item._id === saved._id ? saved : item));
-                } else {
-                    _products.push(saved);
-                }
-
-                this.products.set([..._products]);
-            },
-            error: () => {
-                this.notify.error('No se pudo guardar el producto.');
-            },
-            complete: () => {
-                this.productDialog = false;
-                this.product = {};
-            }
-        });
-    }
 
     async exportExcel() {
         try {
-            await exportInventoryToExcel(this.products());
+            await exportInventoryToExcel(this.crud.items());
         } catch {
             this.notify.error('No se pudo exportar el inventario.');
         }
-    }
-
-    editProduct(product: Product) {
-        this.product = { ...product };
-        this.productDialog = true;
-    }
-
-    private getAllInventory() {
-        this.inventoryService
-            .getAllInventory()
-            .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe({
-                next: (products) => {
-                    this.products.set(products);
-                },
-                error: () => {
-                    this.notify.error('No se pudo cargar el inventario.');
-                }
-            });
     }
 }

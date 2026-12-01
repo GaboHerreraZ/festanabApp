@@ -1,42 +1,31 @@
-@let lEmployees = employeesList();
-
 <div class="card">
     <div class="font-semibold text-xl mb-4">Empleados</div>
     <p-toolbar styleClass="mb-6">
         <ng-template #start>
-            <p-button label="Agregar Empleado" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="openNew()" />
+            <p-button label="Agregar Empleado" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="crud.openNew()" />
         </ng-template>
     </p-toolbar>
-    <app-table [settings]="tableSettings" [title]="'Administrar Empleados'" [data]="lEmployees" />
+    <app-table [settings]="tableSettings" [title]="'Administrar Empleados'" [data]="crud.items()" />
 </div>
 
-<p-dialog [(visible)]="employeeDialog" [style]="{ width: '450px' }" header="Detalle del Empleado" [modal]="true">
-    <ng-template #content>
-        <form [formGroup]="form">
-            <div class="flex flex-col gap-6">
-                <div>
-                    <label for="name" class="block font-bold mb-3">Nombre</label>
-                    <input type="text" pInputText id="name" formControlName="name" required autofocus fluid />
-                    <small class="text-red-500" *ngIf="form.get('name')?.touched && form.get('name')?.hasError('required')">Nombre es requerido.</small>
-                </div>
+<app-form-dialog [(visible)]="crud.dialogVisible" header="Detalle del Empleado" [form]="form" (save)="crud.save()">
+    <form [formGroup]="form" class="flex flex-col gap-6">
+        <div>
+            <label for="name" class="block font-bold mb-3">Nombre</label>
+            <input type="text" pInputText id="name" formControlName="name" autofocus fluid />
+            <app-field-error [control]="form.controls.name" message="Nombre es requerido." />
+        </div>
 
-                <div>
-                    <label for="cc" class="block font-bold mb-3">Cédula</label>
-                    <input type="text" pInputText id="nit" formControlName="cc" required autofocus fluid />
-                    <small class="text-red-500" *ngIf="form.get('cc')?.touched && form.get('cc')?.hasError('required')">Cédula es requerida.</small>
-                </div>
+        <div>
+            <label for="cc" class="block font-bold mb-3">Cédula</label>
+            <input type="text" pInputText id="cc" formControlName="cc" fluid />
+            <app-field-error [control]="form.controls.cc" message="Cédula es requerida." />
+        </div>
 
-                <div>
-                    <label for="price" class="block font-bold mb-3">Precio Hora</label>
-                    <p-inputnumber id="price" formControlName="hourPrice" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
-                    <small class="text-red-500" *ngIf="form.get('hourPrice')?.touched && form.get('hourPrice')?.hasError('required')">Precio hora es requerido.</small>
-                </div>
-            </div>
-        </form>
-    </ng-template>
-
-    <ng-template #footer>
-        <p-button label="Cancelar" icon="pi pi-times" text (click)="employeeDialog = false" />
-        <p-button label="Guardar" icon="pi pi-check" (click)="saveEmployee()" [disabled]="form.invalid" />
-    </ng-template>
-</p-dialog>
+        <div>
+            <label for="hourPrice" class="block font-bold mb-3">Precio Hora</label>
+            <p-inputnumber inputId="hourPrice" formControlName="hourPrice" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+            <app-field-error [control]="form.controls.hourPrice" message="Precio hora es requerido." />
+        </div>
+    </form>
+</app-form-dialog>

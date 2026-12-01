@@ -59,7 +59,7 @@ export class QuoteItemDialog {
         this.searchTerm$.pipe(
             debounceTime(300),
             distinctUntilChanged(),
-            switchMap((term) => (term.length < 2 ? of([] as Product[]) : this.inventoryService.getItemInventoryByName(term)))
+            switchMap((term) => (term.length < 2 ? of([] as Product[]) : this.inventoryService.search(term)))
         ),
         { initialValue: [] as Product[] }
     );

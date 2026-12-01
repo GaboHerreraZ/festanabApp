@@ -21,7 +21,7 @@ import { apiErrorMessage } from '@core/http/api-error';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
 import { refreshable } from '@shared/utils/refreshable';
-import { SettingService } from '../../../../../settings/settings.service';
+import { ServiceCatalogService } from '../../../../../settings/service-catalog.service';
 import { EventsService } from '../../../../events.service';
 
 /** Services tab: extra services (meals, transport...) billed per employee. */
@@ -35,7 +35,7 @@ import { EventsService } from '../../../../events.service';
 export class EmployeeServices {
     private readonly destroyRef = inject(DestroyRef);
     private readonly fb = inject(FormBuilder);
-    private readonly settingService = inject(SettingService);
+    private readonly serviceCatalog = inject(ServiceCatalogService);
     private readonly notify = inject(NotificationService);
     private readonly confirm = inject(ConfirmService);
     readonly eventService = inject(EventsService);
@@ -45,7 +45,7 @@ export class EmployeeServices {
 
     readonly isCompleted = this.eventService.isEventCompleted$;
 
-    readonly services = toSignal(this.settingService.getAllServices(), { initialValue: [] as IService[] });
+    readonly services = toSignal(this.serviceCatalog.list(), { initialValue: [] as IService[] });
 
     private readonly refresh$ = new Subject<void>();
     readonly employeeServices = refreshable(this.eventId, this.refresh$, (id) => this.eventService.getEmployeeServiceByEventId(id), [] as IEmployeeService[]);

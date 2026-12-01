@@ -1,122 +1,36 @@
-import { CommonModule } from '@angular/common';
-import { Component, DestroyRef, inject } from '@angular/core';
-import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { InputTextModule } from 'primeng/inputtext';
-import { TableModule, Table as TablePrime } from 'primeng/table';
-import { ToolbarModule } from 'primeng/toolbar';
-import { IModule } from '../../../../core/models/module';
-import { BehaviorSubject, catchError, of, switchMap } from 'rxjs';
-import { SettingService } from '../../settings.service';
-import { TableSettings } from '../../../../core/models/table-setting';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
-import { Table } from '../../../../shared/components/table/table';
-import { NotificationService } from '@core/services/notification';
-import { ConfirmService } from '@core/services/confirm';
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { FormBuilder, Validators } from '@angular/forms';
+import { IModule } from '@core/models/module';
+import { TableSettings } from '@core/models/table-setting';
+import { CRUD_IMPORTS } from '@shared/crud/crud-imports';
+import { createCrudList } from '@shared/crud/crud-list';
+import { ModuleService } from '../../module.service';
 
+/** Catalogue of quote sections ("módulos"). */
 @Component({
     selector: 'app-module',
-    imports: [CommonModule, ButtonModule, Table, InputTextModule, TableModule, ToolbarModule, IconFieldModule, InputIconModule, InputNumberModule, DialogModule, FormsModule, ReactiveFormsModule],
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [...CRUD_IMPORTS],
     templateUrl: './module.html'
 })
 export class Module {
-    private readonly destroyRef = inject(DestroyRef);
+    readonly form = inject(FormBuilder).nonNullable.group({
+        module: ['', Validators.required]
+    });
 
-    private readonly confirm = inject(ConfirmService);
-    refresh$ = new BehaviorSubject<void>(undefined);
-    settingService = inject(SettingService);
-    private readonly notify = inject(NotificationService);
-    form!: FormGroup;
-    tableSettings: TableSettings<IModule> = {
+    readonly crud = createCrudList<IModule>({
+        api: inject(ModuleService),
+        form: this.form,
+        labels: { one: 'el módulo', saved: 'Módulo guardado correctamente.', deleted: 'Módulo eliminado correctamente', loadFailed: 'No se pudo cargar el listado de módulos.' }
+    });
+
+    readonly tableSettings: TableSettings<IModule> = {
         globalFilters: ['module'],
-        columns: [
-            {
-                field: 'module',
-                title: 'Módulo',
-                width: '16rem'
-            }
-        ],
+        columns: [{ field: 'module', title: 'Módulo', width: '16rem' }],
         actions: [
-            {
-                id: 'edit',
-                icon: 'pi pi-pencil',
-                action: (row) => this.editModule(row)
-            },
-            {
-                id: 'delete',
-                icon: 'pi pi-trash',
-                action: (row) => this.deleteModule(row)
-            }
+            { id: 'edit', icon: 'pi pi-pencil', action: (row) => this.crud.edit(row) },
+            { id: 'delete', icon: 'pi pi-trash', action: (row) => this.crud.remove(row, row.module) }
         ]
     };
-    modules$ = this.refresh$.pipe(
-        switchMap(() =>
-            this.settingService.getAllModule().pipe(
-                catchError(() => {
-                    this.notify.error('No se pudo cargar el listado de módulos.');
-                    return of([]);
-                })
-            )
-        )
-    );
-    modules = toSignal(this.modules$, { initialValue: [] });
-    moduleDialog: boolean = false;
-
-    constructor(private fb: FormBuilder) {
-        this.setForm();
-    }
-
-    onGlobalFilter(table: TablePrime, event: Event) {
-        table.filterGlobal((event.target as HTMLInputElement).value, 'contains');
-    }
-
-    saveModule() {
-        const data = this.form.getRawValue();
-
-        this.settingService.addEditModule(data).subscribe({
-            next: () => {
-                this.notify.success('Módulo guardado correctamente.');
-                this.refresh$.next();
-                this.moduleDialog = false;
-                this.form.reset();
-            },
-            error: () => {
-                this.notify.error('No se pudo guardar el módulo.');
-            }
-        });
-    }
-
-    newModule() {
-        this.moduleDialog = true;
-        this.form.reset();
-    }
-
-    editModule(module: IModule) {
-        this.moduleDialog = true;
-        this.form.patchValue({ ...module });
-    }
-
-    private deleteModule(module: IModule) {
-        this.confirm.delete('el módulo', module.module).subscribe(() => {
-            this.settingService
-                .deleteModule(module._id!)
-                .pipe(takeUntilDestroyed(this.destroyRef))
-                .subscribe(() => {
-                    this.notify.success('Módulo eliminado correctamente');
-                    this.refresh$.next();
-                });
-        });
-    }
-
-    private setForm() {
-        this.form = this.fb.group({
-            _id: [''],
-            module: ['', Validators.required]
-        });
-    }
 }

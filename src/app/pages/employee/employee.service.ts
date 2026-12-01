@@ -1,31 +1,11 @@
-import { inject, Injectable } from '@angular/core';
-import { ApiService } from '../../core/services/api';
-import { IEmployee } from '../../core/models/employee';
+import { Injectable } from '@angular/core';
+import { CrudRoutes, CrudService } from '@core/services/crud.service';
+import { IEmployee } from '@core/models/employee';
 
-@Injectable({
-    providedIn: 'root'
-})
-export class EmployeeService {
-    readonly PATH = 'employee';
+/** `employee/*`. */
+@Injectable({ providedIn: 'root' })
+export class EmployeeService extends CrudService<IEmployee> {
+    protected readonly routes: CrudRoutes = { list: 'employee/get-employees', save: 'employee/add-edit-employee', remove: 'employee/delete-employee' };
 
-    apiService = inject(ApiService);
-
-    constructor() {}
-
-    getAllEmployee() {
-        return this.apiService.get<IEmployee[]>(`${this.PATH}/get-employees`);
-    }
-
-    addEditEmployee(employee: IEmployee) {
-        return this.apiService.post<IEmployee>(`${this.PATH}/add-edit-employee`, {
-            _id: employee._id || undefined,
-            name: employee.name,
-            hourPrice: employee.hourPrice,
-            cc: employee.cc
-        });
-    }
-
-    deleteEmployee(employeeId: string) {
-        return this.apiService.delete<{ message: string }>(`${this.PATH}/delete-employee/${employeeId}`);
-    }
+    protected readonly fields = ['name', 'hourPrice', 'cc'] as const;
 }

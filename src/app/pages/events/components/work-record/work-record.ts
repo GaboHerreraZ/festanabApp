@@ -35,7 +35,7 @@ export class WorkRecord {
 
     readonly eventId = this.eventService.eventId$;
     readonly isCompleted = this.eventService.isEventCompleted$;
-    readonly employees = toSignal(this.employeeService.getAllEmployee(), { initialValue: [] as IEmployee[] });
+    readonly employees = toSignal(this.employeeService.list(), { initialValue: [] as IEmployee[] });
 
     settleEvent() {
         this.eventService

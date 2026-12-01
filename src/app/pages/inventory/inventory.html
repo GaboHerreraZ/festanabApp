@@ -2,44 +2,38 @@
     <div class="font-semibold text-xl mb-4">Inventario</div>
     <p-toolbar styleClass="mb-6">
         <ng-template #start>
-            <p-button label="Nuevo producto" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="openNew()" />
-            <p-button label="Exportar" icon="pi pi-file-excel" severity="success" class="mr-2" [disabled]="!products().length" (onClick)="exportExcel()" />
+            <p-button label="Nuevo producto" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="crud.openNew()" />
+            <p-button label="Exportar" icon="pi pi-file-excel" severity="success" class="mr-2" [disabled]="!crud.items().length" (onClick)="exportExcel()" />
         </ng-template>
     </p-toolbar>
 
-    <app-table [settings]="tableSettings" [title]="'Administrar Inventario'" [data]="products()" />
-
-    <p-dialog [(visible)]="productDialog" [style]="{ width: '450px' }" header="Detalle del Producto" [modal]="true">
-        <ng-template #content>
-            <div class="flex flex-col gap-6">
-                <div>
-                    <label for="name" class="block font-bold mb-3">Nombre</label>
-                    <input type="text" pInputText id="name" [(ngModel)]="product.name" required autofocus fluid />
-                    <small class="text-red-500" *ngIf="submitted && !product.name">Nombre es requerido.</small>
-                </div>
-
-                <div class="grid grid-cols-12 gap-4">
-                    <div class="col-span-6">
-                        <label for="price" class="block font-bold mb-3">Precio Alquiler</label>
-                        <p-inputnumber id="price" [(ngModel)]="product.rentalPrice" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
-                        <small class="text-red-500" *ngIf="submitted && !product.rentalPrice">Precio Alquiler es requerido.</small>
-                    </div>
-                    <div class="col-span-6">
-                        <label for="quantity" class="block font-bold mb-3">Cantidad</label>
-                        <p-inputnumber id="quantity" [(ngModel)]="product.quantity" fluid />
-                        <small class="text-red-500" *ngIf="submitted && !product.quantity">Cantidad es requerida.</small>
-                    </div>
-                </div>
-                <div>
-                    <label for="description" class="block font-bold mb-3">Descripción</label>
-                    <textarea class="w-full" rows="4" maxlength="100" cols="30" pTextarea [(ngModel)]="product.description"></textarea>
-                </div>
-            </div>
-        </ng-template>
-
-        <ng-template #footer>
-            <p-button label="Cancelar" icon="pi pi-times" text (click)="hideDialog()" />
-            <p-button label="Guardar" icon="pi pi-check" (click)="saveProduct()" />
-        </ng-template>
-    </p-dialog>
+    <app-table [settings]="tableSettings" [title]="'Administrar Inventario'" [data]="crud.items()" />
 </div>
+
+<app-form-dialog [(visible)]="crud.dialogVisible" header="Detalle del Producto" [form]="form" (save)="crud.save()">
+    <form [formGroup]="form" class="flex flex-col gap-6">
+        <div>
+            <label for="name" class="block font-bold mb-3">Nombre</label>
+            <input type="text" pInputText id="name" formControlName="name" autofocus fluid />
+            <app-field-error [control]="form.controls.name" message="Nombre es requerido." />
+        </div>
+
+        <div class="grid grid-cols-12 gap-4">
+            <div class="col-span-6">
+                <label for="rentalPrice" class="block font-bold mb-3">Precio Alquiler</label>
+                <p-inputnumber inputId="rentalPrice" formControlName="rentalPrice" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                <app-field-error [control]="form.controls.rentalPrice" message="Precio Alquiler es requerido." />
+            </div>
+            <div class="col-span-6">
+                <label for="quantity" class="block font-bold mb-3">Cantidad</label>
+                <p-inputnumber inputId="quantity" formControlName="quantity" fluid />
+                <app-field-error [control]="form.controls.quantity" message="Cantidad es requerida." />
+            </div>
+        </div>
+
+        <div>
+            <label for="description" class="block font-bold mb-3">Descripción</label>
+            <textarea id="description" class="w-full" rows="4" maxlength="100" pTextarea formControlName="description"></textarea>
+        </div>
+    </form>
+</app-form-dialog>

@@ -170,16 +170,25 @@ One route still mutates on GET, and two writes keep a temporary GET alias:
 
 `../festanabApi/src/components/<domain>/`:
 
-- `<domain>.router.ts` — path + per-route `verifyToken`
-- `controller/*.ts` — hand-written validation, orchestration, HTTP shaping (`{ data }`,
-  status code). Never touches models.
-- `service/*.ts` — all Mongoose queries and aggregations. Never touches `req`/`res`.
-- `model/*.ts` — schema + exported `I<Name>` interface.
+- `<domain>.router.ts` — path, per-route `verifyToken` and `validate({ params, query, body })`.
+- `<domain>.schema.ts` — the zod schemas for that router (shared pieces such as `objectId`,
+  `idParams`, `eventIdParams`, `money`, `dateInput`, `eventStatus` live in
+  `src/shared/schemas/common.schema.ts`).
+- `controller/*.ts` — `asyncHandler(async (req, res) => …)` handlers that read the validated
+  request, call one service and answer with `ok` / `created` / `noContent`
+  (`src/shared/http/respond.ts`). Errors are thrown as `HttpError` (`notFound`, `badRequest`,
+  `conflict`, `unauthorized` from `src/shared/http/http-error.ts`). Never touches models.
+- `service/*.ts` — all Mongoose queries, aggregations and business rules. Never touches
+  `req`/`res`. Catalogue services are `createBaseService(Model)` (`src/shared/base.service.ts`:
+  `findAll`, `findById`, `create`, `update`, `remove`), and their controllers destructure
+  `crudController(service, notFoundMessage)` (`src/shared/http/crud-controller.ts`). Rules that
+  span models have their own service: `hour-calculation`, `event-settlement`,
+  `customer-quote`, `event-cascade`.
+- `model/*.ts` — schema (+ indexes, `timestamps: true`) and exported `I<Name>` interface.
 
 Controllers and services are `const` arrow functions with one `export { ... }` block at the
-bottom. Every handler is `try { ... } catch (error) { next(error) }`; validation returns
-inline as `res.status(400).json(...); return;` — note `return` on its own line, not
-`return res`, which is what keeps the `void` handler signature valid.
+bottom (newer services use `export const`). No try/catch in handlers and no inline
+`res.status(400)`: validation is the middleware's job and errors are thrown.
 
 Domains: `event` (the big one — events, detail/sections, bills, hours, employee services,
 event-employees, billing, dashboard), `inventory`, `employee`, `customer`, `setting`, `util`.
@@ -187,16 +196,17 @@ event-employees, billing, dashboard), `inventory`, `employee`, `customer`, `sett
 
 ### Adding an endpoint end to end
 
-1. API: model field (if any) → service function → controller → router line (decide
-   `verifyToken` deliberately). A **new `eventId`-keyed collection also needs a line in
-   `deleteEventById`**, and anything backed by Supabase Storage needs its objects removed
-   there too.
-2. `npm run build` in `../festanabApi`.
+1. API: model field (if any) → zod schema in `<domain>.schema.ts` → service function →
+   controller → router line with `validate(...)` (decide `verifyToken` deliberately). A
+   **new `eventId`-keyed collection only needs a line in `EVENT_CHILD_MODELS`**
+   (`event-cascade.service.ts`); anything backed by Supabase Storage needs its objects
+   removed there too.
+2. `npm run lint` and `npm run build` in `../festanabApi`.
 3. This app: add the method to the page's `*.service.ts` using the `PATH` prefix; update the
    interface in `src/app/core/models/`.
-4. Remember the `{ data }` envelope in the subscriber, and that errors come back through
-   `next`.
-5. Commit **both repos separately** (see the `commit` skill).
+4. `ApiService` strips the `{ data }` envelope; a 204 yields `undefined`; errors arrive on
+   the `error` channel — use `apiErrorMessage()`.
+5. Update this document, then commit **both repos separately** (see the `commit` skill).
 
 ## Data model, briefly
 

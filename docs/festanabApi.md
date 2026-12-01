@@ -353,9 +353,12 @@ These are real, and they explain behaviour you will hit in this app:
   `get-inventory`, `get-inventory-by-name/:name` and `add-edit-item` — so
   `Inventory.deleteProduct` showing a success toast without calling the API is a stub
   waiting on a backend route, not a client bug alone.
-- **The dashboard sends `month` to endpoints that ignore it.** `DashboardService` passes
-  `{ year, month }` to all four calls, but `dashboard.controller.ts` only reads `month` for
-  `cards` — `monthly-events`, `monthly-utility` and `monthly-hours` use `parseYear` only.
+- **The dashboard `month` query param is 1-12** (1 = enero), validated and converted to the
+  zero-based index the service needs inside `dashboardQuery` (`event.schema.ts`). Until
+  Dec 2026 the API read it as zero-based while the client sent 1-12, so the cards showed the
+  **following** month and December returned January of the next year with a blank label.
+  `DashboardService` still passes `{ year, month }` to all four calls, but only `cards` reads
+  `month` — `monthly-events`, `monthly-utility` and `monthly-hours` are yearly charts.
 - **`cc` is a `Number` on `Employee` but a `String` on `Hour` and `EmployeeService`.**
   `getEmployeeEventsByCc` coerces with `Number(cc)` before matching employees. This app's
   `IEmployee.cc` is `number` while `IHour.cc` is `string`, mirroring the split.

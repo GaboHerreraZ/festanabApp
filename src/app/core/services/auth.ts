@@ -20,7 +20,7 @@ export class AuthService {
         this._token.set(data.session?.access_token ?? null);
     }
 
-    async restoreSession(): Promise<void> {
+    private async restoreSession(): Promise<void> {
         const { data } = await supabase.auth.getSession();
         this._token.set(data.session?.access_token ?? null);
     }

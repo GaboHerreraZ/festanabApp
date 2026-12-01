@@ -6,7 +6,6 @@ import { finalize } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { ToastModule } from 'primeng/toast';
 import { NotificationService } from '@core/services/notification';
 import { CopPipe } from '@shared/pipes/cop.pipe';
 import { endOfToday } from '@shared/forms/time-range';
@@ -47,7 +46,7 @@ const BUCKET_ROWS: { label: string; field: HourAmountField; type: ResultRow['typ
     selector: 'app-hours-calculator',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [ReactiveFormsModule, ButtonModule, DatePickerModule, InputNumberModule, ToastModule, CopPipe, DecimalPipe],
+    imports: [ReactiveFormsModule, ButtonModule, DatePickerModule, InputNumberModule, CopPipe, DecimalPipe],
     templateUrl: './hours-calculator.html'
 })
 export class HoursCalculator {

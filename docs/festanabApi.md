@@ -66,7 +66,7 @@ globally**. The public ones exist on purpose, to back this app's unguarded pages
 | `DELETE event/delete-hour/:id` | `/employee-hours-record` |
 | `GET event/get-customer-quote/:id` | `/customer-quotation/:id` |
 | `GET event/get-employee-billing/:eventId/:employeeId` | `/employee-billing/:eventId/:employeeId` |
-| `POST event/debug-classify-hours` | `/debug/hours-calculator` |
+| `POST event/debug-classify-hours` | `/debug/hours-calculator` (the page itself is behind `AuthGuard` since Dec 2026; the endpoint stays public) |
 | `GET event/event-detail/:eventId` | also used by authenticated screens |
 | `POST event/event-detail/update-status` | " |
 | `GET event/get-totals-by-event/:eventId` | " |

@@ -47,7 +47,7 @@ happens from this repo, including backend changes, so:
 The three contract facts that shape most client code: every response is wrapped as `{ data: ... }`;
 most GETs return 201; and `verifyToken` is applied **per route**, with a deliberate set of public
 endpoints backing this app's unguarded pages (`/employee-hours-record`, `/customer-quotation/:id`,
-`/employee-billing/...`, `/debug/hours-calculator`). Never add auth to one of those routes without
+`/employee-billing/...`, and `debug-classify-hours`, whose `/debug` page now sits behind the login). Never add auth to one of those routes without
 checking which page breaks.
 
 ## Architecture
@@ -69,12 +69,14 @@ messages and confirm dialogs are Spanish — match that when adding anything use
 
 `src/app.routes.ts` splits the app in two:
 
-- **Authenticated area** — path `''` renders `AppLayout` behind `AuthGuard`; `/pages/*` lazy-loads
-  `src/app/pages/pages.routes.ts`. Adding a screen here means registering it in `pages.routes.ts`
-  *and* in the hardcoded sidebar model in `src/app/layout/component/app.menu.ts`.
+- **Authenticated area** — path `''` lazy-loads `AppLayout` behind `AuthGuard` (applied once, on the
+  parent); `/pages/*` lazy-loads `src/app/pages/pages.routes.ts` and `/debug` the hours calculator.
+  Adding a screen here means a `loadComponent` entry with a `title` in `pages.routes.ts` *and* an item
+  in the sidebar model in `src/app/layout/component/app.menu.ts`.
 - **Public, unguarded routes** at the top level — `customer-quotation/:id`, `employee-hours-record`,
-  `employee-billing/:eventId/:employeeId`, `debug`, `landing`, `auth/*`. These are links handed to
-  customers/employees, so they must not depend on `AppLayout` or a session.
+  `employee-billing/:eventId/:employeeId`, `auth/login`, `notfound`. These are links handed to
+  customers/employees, so they must not depend on `AppLayout` or a session. Every route is
+  `loadComponent`; the initial bundle must stay under the 1 MB budget in `angular.json`.
 
 `/pages/event-detail/:id` is the central screen; its tabs (`quote`, `bills`, `work-record`,
 `customer-quote`) are real child routes. `work-record` then renders *its* four tabs
@@ -169,7 +171,7 @@ No `.component.ts`/`.component.html` suffixes and no class suffixes: `inventory.
 
 - Toasts go through `NotificationService` (`core/services/notification.ts`): `success`, `error`, `warn`,
   `info`. `MessageService` is provided once in `app.config.ts` and rendered by the single `<p-toast>` in
-  `AppLayout`; only pages outside the layout (login, debug, employee-hours-record) render their own.
+  `AppLayout`; only pages outside the layout (login, employee-hours-record) render their own.
   Never add `providers: [MessageService]` or a `<p-toast>` to a page under the layout.
 - Confirms go through `ConfirmService` (`core/services/confirm.ts`): `confirm(message, options?)` and
   `delete(what, name?)` return an `Observable<void>` that emits on accept and completes either way.
@@ -194,7 +196,7 @@ The app bills event staff under Colombian labour rules. `IHour` (`core/models/ho
 surcharge bucket — ordinary / overtime × daytime / nighttime × Sunday-holiday, plus transport allowance —
 and `Setting` (`core/models/setting.ts`) holds the configurable surcharge rates, edited under
 `/pages/settings`. **The hour classification math lives in the API**, exposed via
-`event/debug-classify-hours`; the `/debug/hours-calculator` page is just a UI over that endpoint. Don't
+`event/debug-classify-hours`; the `/debug/hours-calculator` page (behind the login) is just a UI over that endpoint. Don't
 reimplement the calculation client-side.
 
 The AIU section rates (Administración, Imprevistos, Gestión, Contabilidad as a share of "Utilidad")
@@ -209,8 +211,10 @@ before adding mutating UI.
 - `src/environments/environment.prod.ts` has `production: false`, and both env files commit a Supabase
   key whose JWT payload is `"role": "service_role"` — a privileged key shipped to the browser. Treat
   rotating it to the anon key as outstanding work; don't propagate it further.
-- `shared/utils/export-event.ts`: the first ~100 lines (an `xlsx`-based implementation) are commented
-  out; the live export is `exportToExcel` using `exceljs` + `file-saver`. The `xlsx` dependency was removed.
+- Excel exports (`shared/utils/export-event.ts`, `export-inventory.ts`) load `exceljs` and
+  `file-saver` on demand through `shared/utils/excel.ts`; both are CommonJS, hence the build warning.
+- PrimeNG 19 still imports `@angular/animations` (accordion, dialogs), so `provideAnimationsAsync()`
+  stays even though the app itself declares no animations.
 - Inventory has no delete: the backend has no inventory delete route, and the client's fake
   `deleteProduct` (toast without API call) was removed. Adding it is a two-repo change.
 - `/employee-hours-record` is unguarded but calls the token-protected `edit-hour` when editing an

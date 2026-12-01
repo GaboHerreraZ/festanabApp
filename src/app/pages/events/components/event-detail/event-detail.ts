@@ -9,7 +9,7 @@ import { EVENT_STATUS_OPTIONS, EventStatus, eventStatusMeta, isEventStatus } fro
 import { DatePipe } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { TooltipModule } from 'primeng/tooltip';
-import { exportToExcel } from '../../../../shared/utils/export-event';
+import { exportEventToExcel } from '@shared/utils/export-event';
 import { MaskPipe } from '@shared/pipes/mask.pipe';
 import { SelectChangeEvent, SelectModule } from 'primeng/select';
 import { FormsModule } from '@angular/forms';
@@ -116,17 +116,13 @@ export class EventDetail implements OnInit {
         this.eventService
             .getEventById(this.eventService.eventId$())
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((event) => {
-                const totals = this.totalEvent();
-                const exportData = {
-                    description: totals.description,
-                    date: totals.date,
-                    time: totals.time,
-                    owner: totals.owner,
-                    sections: event.section.filter((s) => s.type === 'client')
-                };
-
-                exportToExcel(exportData as any);
+            .subscribe(async (event) => {
+                const { description, date, time, owner } = this.totalEvent();
+                try {
+                    await exportEventToExcel({ description, date, time, owner, sections: event.section.filter((s) => s.type === 'client') });
+                } catch {
+                    this.notify.error('No se pudo exportar el evento.');
+                }
             });
     }
 

@@ -1,40 +1,18 @@
-import * as ExcelJS from 'exceljs';
-import * as FileSaver from 'file-saver';
-import { Product } from '../../core/models/product';
+import { Product } from '@core/models/product';
+import { createWorkbook, saveWorkbook, styleHeaderRow } from './excel';
 
-export async function exportInventoryToExcel(products: Product[]) {
-    const workbook = new ExcelJS.Workbook();
+export async function exportInventoryToExcel(products: readonly Product[]): Promise<void> {
+    const workbook = await createWorkbook();
     const worksheet = workbook.addWorksheet('Inventario');
 
-    // === Encabezado ===
-    const headerTitles = ['Nombre', 'Cantidad', 'Precio Alquiler', 'Descripción'];
-    const headerRow = worksheet.addRow(headerTitles);
+    const headers = ['Nombre', 'Cantidad', 'Precio Alquiler', 'Descripción'];
+    styleHeaderRow(worksheet.addRow(headers), headers.length);
 
-    headerTitles.forEach((_, colIndex) => {
-        const cell = headerRow.getCell(colIndex + 1);
-        cell.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-        cell.fill = {
-            type: 'pattern',
-            pattern: 'solid',
-            fgColor: { argb: 'FF5B9BD5' } // Celeste
-        };
-    });
-
-    // === Productos ===
-    products.forEach((product) => {
+    for (const product of products) {
         const row = worksheet.addRow([product.name ?? '', product.quantity ?? 0, product.rentalPrice ?? 0, product.description ?? '']);
         row.getCell(3).numFmt = '"$"#,##0';
-    });
+    }
 
-    // Ajustar ancho de columnas
     worksheet.columns = [{ width: 40 }, { width: 12 }, { width: 18 }, { width: 50 }];
-
-    // Exportar archivo
-    const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], {
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    });
-
-    const fecha = new Date().toISOString().slice(0, 10);
-    FileSaver.saveAs(blob, `Inventario_${fecha}.xlsx`);
+    await saveWorkbook(workbook, `Inventario_${new Date().toISOString().slice(0, 10)}`);
 }

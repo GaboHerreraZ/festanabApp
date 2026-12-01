@@ -1,5 +1,5 @@
 // src/app/core/services/auth.service.ts
-import { Injectable, computed, effect, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import { supabase } from '../lib/supabase.client';
 
 @Injectable({ providedIn: 'root' })

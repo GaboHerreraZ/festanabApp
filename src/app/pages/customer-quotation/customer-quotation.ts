@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { Component, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { EventsService } from '../events/events.service';
 import { ActivatedRoute } from '@angular/router';
-import { combineLatest, Observable, Subject, takeUntil } from 'rxjs';
+import { Subject, takeUntil } from 'rxjs';
 import { PanelModule } from 'primeng/panel';
 import { DividerModule } from 'primeng/divider';
 import { DomSanitizer } from '@angular/platform-browser';

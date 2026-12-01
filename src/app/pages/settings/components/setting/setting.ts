@@ -2,7 +2,6 @@ import { Component, effect, inject, OnDestroy, OnInit } from '@angular/core';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
-import { Setting as Model } from '../../../../core/models/setting';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';

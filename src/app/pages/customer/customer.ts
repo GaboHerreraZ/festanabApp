@@ -33,7 +33,7 @@ export class Customer implements OnDestroy {
             this.customerService.getAllCustomers().pipe(
                 takeUntil(this.destroy$),
                 map((data: any) => data.data),
-                catchError((e) => {
+                catchError(() => {
                     this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cargar el listado de clientes.' });
                     return of([]);
                 })

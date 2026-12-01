@@ -5,7 +5,6 @@ import { EventsService } from '../../events.service';
 import { IEventTotal } from '../../../../core/models/event-total';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
-import { Clipboard } from '@angular/cdk/clipboard';
 import { TooltipModule } from 'primeng/tooltip';
 import { exportToExcel } from '../../../../shared/utils/export-event';
 import { MaskPipe } from '../../../../shared/pipes/hide-maks';
@@ -85,7 +84,7 @@ export class EventDetail implements OnInit {
         utility: false
     };
 
-    constructor(private clipboard: Clipboard) {
+    constructor() {
         effect(() => {
             const id = this.eventService.eventId$();
             this.getEventDetail(id);

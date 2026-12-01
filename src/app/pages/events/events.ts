@@ -11,7 +11,7 @@ import { Table as TablePrime, TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
 import { Event as EventFesta } from '../../core/models/event';
-import { BehaviorSubject, catchError, debounceTime, distinctUntilChanged, map, of, Subject, switchMap, take, takeUntil } from 'rxjs';
+import { BehaviorSubject, catchError, debounceTime, distinctUntilChanged, map, of, Subject, switchMap, takeUntil } from 'rxjs';
 import { EventsService } from './events.service';
 import { MessageService } from 'primeng/api';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -108,7 +108,7 @@ export class Events {
                         return { ...event, statusLabel };
                     })
                 ),
-                catchError((e) => {
+                catchError(() => {
                     this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cargar las cotizaciones.' });
                     return of([]);
                 })

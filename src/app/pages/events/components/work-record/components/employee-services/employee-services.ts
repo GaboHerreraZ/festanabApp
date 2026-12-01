@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, effect, inject, input, OnDestroy } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -8,7 +8,6 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
-import { IHour } from '../../../../../../core/models/hour';
 import { TableSettings } from '../../../../../../core/models/table-setting';
 import { ActivatedRoute } from '@angular/router';
 import { EventsService } from '../../../../events.service';

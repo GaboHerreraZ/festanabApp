@@ -357,7 +357,7 @@ export class Quote implements OnInit {
             rejectLabel: 'No',
             accept: () => {
                 this.eventService.deleteSection(this.eventId(), sectionId).subscribe({
-                    next: (data: any) => {
+                    next: () => {
                         this.eventDetail.update((event: EventDetail) => {
                             return {
                                 ...event,

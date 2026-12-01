@@ -231,7 +231,7 @@ export class Labour implements OnDestroy {
     }
 
     saveItem() {
-        let { _id, ...res } = this.form.getRawValue();
+        const { _id } = this.form.getRawValue();
 
         const raw = this.form.getRawValue();
         const employeeName = typeof raw.employee === 'object' && raw.employee !== null ? raw.employee.name : raw.employee;

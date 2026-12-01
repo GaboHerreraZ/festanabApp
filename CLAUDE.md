@@ -19,9 +19,9 @@ npm test           # ng test (Karma + Jasmine)
   repo's message convention and the two-repo rule.
 - **There are no tests.** Zero `.spec.ts` files exist, so `npm test` starts Karma against an empty
   suite. If you add one, run just that file with `ng test --include='**/my-thing.spec.ts'`.
-- **Lint is not runnable.** `eslint.config.js` is a flat-config filename holding legacy eslintrc-shaped
-  config, and `@angular-eslint`/`@typescript-eslint` are not in `devDependencies`. Use
-  `npm run format` plus `npm run build` (strict TS + `strictTemplates`) as the pre-commit check.
+- **There is no linter.** The Sakai-era `eslint.config.js` (unrunnable eslintrc-shaped config) and the
+  eslint packages were removed. The pre-commit check is `npm run format` plus `npm run build` (strict TS
+  with `noUnusedLocals`/`noUnusedParameters` + `strictTemplates`), so unused imports fail the build.
 - Prettier is the formatting authority: 4 spaces, single quotes, `printWidth: 250`, no trailing commas.
   The wide print width is why most files have very long single-line imports and template attribute lists.
 
@@ -54,7 +54,8 @@ PrimeNG "Sakai" template. Deployed to Vercel as an SPA (`vercel.json` rewrites e
 `index.html`).
 
 **Non-standard bootstrap layout:** `app.config.ts`, `app.routes.ts`, `app.ts` and `mypreset.ts` live in
-`src/`, *not* `src/app/`. Everything else is under `src/app/`.
+`src/`, *not* `src/app/`. Everything else is under `src/app/`. `tsconfig.json` defines the aliases `@core/*`,
+`@shared/*` and `@environments/*`; prefer them over `../../..` chains in new or touched imports.
 
 ### Locale
 
@@ -115,7 +116,7 @@ Most list screens render `<app-table>` (`src/app/shared/components/table/table.t
 configured by a single `TableSettings` object (`core/models/table-setting.ts`): `columns`, `header`
 (with per-column `pipe: 'price' | 'date' | 'time'` and `type`), `actions` (icon + callback + optional
 `hide` predicate), `globalFiltes` (sic — the typo is the API) and optional `footerValues` totals. Prefer
-it for new list screens. `inventory` is the one holdout using a raw `p-table`.
+it for new list screens. `inventory` and `employee-hours-record` are the two holdouts using a raw `p-table`.
 
 ### Cross-component refresh patterns
 
@@ -145,7 +146,7 @@ No `.component.ts`/`.component.html` suffixes and no class suffixes: `inventory.
 `src/mypreset.ts` defines the `Noir` preset (zinc-based, built on PrimeNG Aura), wired in
 `app.config.ts` with `darkModeSelector: '.app-dark'` — matched by
 `darkMode: ['selector', '[class="app-dark"]']` in `tailwind.config.js`. `LayoutService` holds menu/theme
-state as signals and persists via `effect`. Global styles chain through `src/styles.scss` →
+state as signals; nothing is persisted, so dark mode resets on reload. Global styles chain through `src/styles.scss` →
 `tailwind.css` + `assets/layout/layout.scss`.
 
 ## Domain notes
@@ -167,12 +168,9 @@ before adding mutating UI.
   key whose JWT payload is `"role": "service_role"` — a privileged key shipped to the browser. Treat
   rotating it to the anon key as outstanding work; don't propagate it further.
 - `shared/utils/export-event.ts`: the first ~100 lines (an `xlsx`-based implementation) are commented
-  out; the live export is `exportToExcel` using `exceljs` + `file-saver`. `xlsx` remains an unused
-  dependency.
+  out; the live export is `exportToExcel` using `exceljs` + `file-saver`. The `xlsx` dependency was removed.
 - `Inventory.deleteProduct` shows a success toast but never calls the API — and the backend has no
   inventory delete route either, so finishing it is a two-repo change.
 - `/employee-hours-record` is unguarded but calls the token-protected `edit-hour` when editing an
   existing entry (`employee-hours-record.ts:236`), so employee edits 401. See the mismatch list in
   `docs/festanabApi.md`.
-- The `eslint.config.js` rules describe intent, not reality (e.g. a `p` selector prefix that no component
-  uses); the file is Sakai-template residue.

@@ -17,19 +17,22 @@ cd ../festanabApp && npm start      # http://localhost:4200
 ```
 
 `src/environments/environment.ts` points at `http://localhost:3000/api`, so the API must be
-up or every screen loads empty. Node 22.12.0 (`.nvmrc` there). The API needs `.env` /
-`.env.local` with `DATABASE_URL`, `SUPABSE_API_URL`, `SUPABSE_PUBLIC_API_KEY`, `PORT`,
-`SUPABSE_SERVICE_ROLE_KEY` and optionally `SUPABASE_RECEIPTS_BUCKET` (defaults to
-`payment-receipts`) — the Supabase names are misspelled in the code; keep the spelling.
-`SUPABSE_PUBLIC_API_KEY` stays the `auth.getUser` key; `SUPABSE_SERVICE_ROLE_KEY` is used
-**only** by `config/supabase-storage.ts`, to write payment receipts to Storage. That client is
-built **lazily** on purpose: `createClient` throws on an empty key, and the module is loaded
-by the router, so building it at import time would crash the whole API when the variable is
-missing. Without it the API boots normally and only the receipt endpoints fail, with a 500
-naming the missing variable.
+up or every screen loads empty. Node 22.12+ (`.nvmrc` there). The API reads `.env.local`
+(git-ignored; `.env.example` lists the names) with `DATABASE_URL`, `SUPABSE_API_URL`,
+`SUPABSE_PUBLIC_API_KEY`, `PORT`, `SUPABSE_SERVICE_ROLE_KEY`, optionally
+`SUPABASE_RECEIPTS_BUCKET` (defaults to `payment-receipts`) and `CORS_ORIGINS` (comma-separated
+allowlist; empty allows any origin, which is what local dev relies on) — the Supabase names are
+misspelled in the code; keep the spelling. `SUPABSE_PUBLIC_API_KEY` stays the `auth.getUser` key;
+`SUPABSE_SERVICE_ROLE_KEY` is used **only** by `config/supabase-storage.ts`, to write payment
+receipts to Storage. That client is built **lazily** on purpose: `createClient` throws on an
+empty key, and the module is loaded by the router, so building it at import time would crash the
+whole API when the variable is missing. Without it the API boots normally and only the receipt
+endpoints fail, with a 500 naming the missing variable.
 
-Backend checks: no tests, no linter. `npm run build` (strict + `noImplicitAny` +
-`noUnusedParameters`) is the only automated check — run it after backend edits.
+Backend checks: no tests. `npm run lint` (ESLint + typescript-eslint, Prettier with this repo's
+config) and `npm run build` (strict + `noImplicitAny` + `noUnusedLocals` + `noUnusedParameters`)
+— run both after backend edits. `GET /api/util/version` is a public healthcheck that reports the
+Mongo connection state without querying it.
 
 ## The wire contract
 
@@ -39,19 +42,22 @@ Backend checks: no tests, no linter. `npm run build` (strict + `noImplicitAny` +
 - **Most GETs return 201.** 47 handlers use `res.status(201)` vs 19 using 200 — including
   plain reads like `get-events`. Harmless for the client, but don't "fix" it without
   checking every caller.
-- **Error body is `{ error: { message, datails } }`** (`datails` misspelled) from
-  `src/middleware/errorHandler.ts` — but `verifyToken` short-circuits with its *own* shapes:
-  `{ error: "Token no proporcionado o formato incorrecto" }` or `{ message: "Invalid token" }`.
-  So a 401 does not look like any other error.
-- **Those errors reach components on the `error` channel** as an `HttpErrorResponse` whose
-  `.error` is one of the three shapes above. `apiErrorMessage()` in `core/http/api-error.ts`
-  normalises them to a string for toasts; use it instead of reading `error.error.error.message`.
-- Validation failures return 400 inline from the controller; hour overlap returns **409**.
-  `zod` is installed but unused — validation is hand-written.
+- **Error body is `{ error: { message, details } }`** from `src/middleware/errorHandler.ts`,
+  and `verifyToken`'s 401s use the same envelope. The handler maps Mongoose `ValidationError`
+  / `CastError` / `BSONError` to 400, duplicate key to 409, oversized or malformed JSON to
+  413/400, and hides the raw message behind "Error interno del servidor" for real 500s.
+  Unknown routes return a JSON 404 in the same envelope.
+- **Those errors reach components on the `error` channel** as an `HttpErrorResponse`.
+  `apiErrorMessage()` in `core/http/api-error.ts` normalises the shapes below to a string for
+  toasts; use it instead of reading `error.error.error.message`.
+- **Still inconsistent:** many controllers return validation failures inline as `{ message }`
+  (400) and the hour-overlap 409 is `{ message, conflict }`. `zod` is installed but unused —
+  validation is hand-written. Unifying these is planned work.
 - **The only non-trivial request body is the payment-receipt POST**, and it is base64 JSON
-  (`{ fileName, mimeType, data }`), not multipart. `app.ts` raises `express.json` to
-  `limit: "6mb"`, which leaves roughly 3 MB of real file after base64 inflation and Vercel's
-  ~4.5 MB request cap; the API rejects anything over 3 MB decoded. **No multipart parser
+  (`{ fileName, mimeType, data }`), not multipart. `app.ts` applies `express.json({ limit:
+  "6mb" })` only under `/api/event/payment-receipt` (everything else is capped at 100 kB),
+  which leaves roughly 3 MB of real file after base64 inflation and Vercel's ~4.5 MB request
+  cap; the API rejects anything over 3 MB decoded. **No multipart parser
   exists anywhere** — a `FormData` body would arrive as `{}`.
 
 ## Auth: which endpoints are public
@@ -70,7 +76,7 @@ globally**. The public ones exist on purpose, to back this app's unguarded pages
 | `GET event/event-detail/:eventId` | also used by authenticated screens |
 | `POST event/event-detail/update-status` | " |
 | `GET event/get-totals-by-event/:eventId` | " |
-| `GET util/version` | nothing (and it is wired to the modules handler, not a healthcheck) |
+| `GET util/version` | nothing; public healthcheck (`status`, `dbState`, `commit`, `uptime`), no Mongo query |
 
 **Do not add `verifyToken` to one of these without checking which public page breaks.** The
 API's history has explicit commits "make add-hour endpoint public" / "make delete-hour
@@ -233,9 +239,9 @@ API and runs on both `add-hour` and `edit-hour`:
    rounded **up** to the next quarter hour from the start instant. `collectDateStringsBogota`
    in the same file enumerates calendar days (end-exclusive, matching the classifier) and
    `bogotaDayString` is the exported "Bogota `YYYY-MM-DD` of this instant" helper.
-5. `getHolidaysInRange` — fetches Colombian holidays from the public `date.nager.at` API,
-   cached per year in memory. Hour creation therefore makes an outbound HTTP call (cold on
-   Vercel).
+5. `getHolidaysInRange` — Colombian holidays come from the committed list
+   `src/data/co-holidays.data.ts` (2025–2027); only a year missing there is fetched from
+   `date.nager.at` (3 s timeout). Add the next year to that file before it starts.
 6. `buildRates` — each bucket is `hourPrice × multiplier`, **rounded to the nearest 1000** COP.
    It prices worked hours only; `total` is the rounded wage and `auxiliaryTrasport` is forced
    to `0`. It takes no `settings` argument.
@@ -308,9 +314,9 @@ Editing an hour clears approval (`approved`, `approvedBy`, `approvedAt`, `observ
 `PATCH set-hour-approval/:id` sets it from `req.user.id`, which is why that route needs a
 token.
 
-When changing behaviour, edit the `-v2` utils. `classify-worked-hours.util.ts` (v1, no
-timezone), `check-if-day-holiday.util.ts`, `get-hour-number.util.ts` and
-`format-date.util.ts` are dead code kept in the tree.
+When changing behaviour, edit `classify-worked-hours-v2.util.ts`; the Bogota date/time
+resolution it relies on lives in `src/util/bogota-time.util.ts`. The v1 classifier and its
+helpers were deleted.
 
 ## Known cross-repo mismatches
 
@@ -347,9 +353,6 @@ These are real, and they explain behaviour you will hit in this app:
 - **Aggregations hard-code collection names** (`"events"`, `"hours"`, `"employeeservices"`,
   `"eventemployees"`), so renaming a Mongoose model silently breaks dashboard and billing
   queries.
-- **Duplicate `"Setting"` model name.** `components/setting/model/setting.model.ts` (active,
-  payroll) and `components/util/model/setting.model.ts` (vestigial, `{ module }`) both
-  register `mongoose.model("Setting", ...)`; importing both throws `OverwriteModelError`.
 - **Language split.** Domain vocabulary, comments and client-facing messages are Spanish;
   identifiers are English with Spanish abbreviations (`hrsExtDomNoc`). Follow the
   surrounding file on both sides.

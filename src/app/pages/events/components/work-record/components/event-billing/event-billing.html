@@ -2,85 +2,85 @@
 
 <p-accordion>
     @for (tab of lEventBilling?.billing; track tab._id) {
-    <p-accordion-panel [value]="tab._id">
-        <p-accordion-header>
-            <ng-template #toggleicon let-active="active">
-                @if (active) {
-                <i class="pi pi-minus"></i>
-                } @else {
-                <i class="pi pi-plus"></i>
-                }
-            </ng-template>
+        <p-accordion-panel [value]="tab._id">
+            <p-accordion-header>
+                <ng-template #toggleicon let-active="active">
+                    @if (active) {
+                        <i class="pi pi-minus"></i>
+                    } @else {
+                        <i class="pi pi-plus"></i>
+                    }
+                </ng-template>
 
-            <div class="flex justify-between gap-2 w-full">
-                <span class="font-bold whitespace-nowrap">{{ tab.employee }}</span>
+                <div class="flex justify-between gap-2 w-full">
+                    <span class="font-bold whitespace-nowrap">{{ tab.employee }}</span>
 
-                <div class="flex mr-4">
-                    <p-button
-                        icon="pi pi-paperclip"
-                        (click)="openReceiptDialog(tab); $event.stopPropagation()"
-                        class="mr-2"
-                        [severity]="tab.paymentReceipt ? 'info' : 'secondary'"
-                        [pTooltip]="tab.paymentReceipt ? 'Comprobante Adjunto - Reemplazar' : 'Adjuntar Comprobante de Pago'"
-                        tooltipPosition="top"
-                    />
-                    <p-button icon="pi pi-eye" (click)="seeBilling(tab); $event.stopPropagation()" class="mr-2" pTooltip="Ver Liquidación" tooltipPosition="top" severity="secondary" />
-                    <p-button icon="pi pi-share-alt" (click)="copyBillingLink(tab); $event.stopPropagation()" severity="success" pTooltip="Copiar Link Liquidación" tooltipPosition="top" />
+                    <div class="flex mr-4">
+                        <p-button
+                            icon="pi pi-paperclip"
+                            (click)="openReceiptDialog(tab); $event.stopPropagation()"
+                            class="mr-2"
+                            [severity]="tab.paymentReceipt ? 'info' : 'secondary'"
+                            [pTooltip]="tab.paymentReceipt ? 'Comprobante Adjunto - Reemplazar' : 'Adjuntar Comprobante de Pago'"
+                            tooltipPosition="top"
+                        />
+                        <p-button icon="pi pi-eye" (click)="seeBilling(tab); $event.stopPropagation()" class="mr-2" pTooltip="Ver Liquidación" tooltipPosition="top" severity="secondary" />
+                        <p-button icon="pi pi-share-alt" (click)="copyBillingLink(tab); $event.stopPropagation()" severity="success" pTooltip="Copiar Link Liquidación" tooltipPosition="top" />
+                    </div>
                 </div>
-            </div>
-        </p-accordion-header>
-        <p-accordion-content>
-            <div class="billing-content">
-                <div class="mt-2">
-                    <label for="cc" class="block font-bold">Cédula</label>
-                    <input type="text" [value]="tab.cc" [disabled]="true" pInputText id="cc" autofocus fluid />
+            </p-accordion-header>
+            <p-accordion-content>
+                <div class="billing-content">
+                    <div class="mt-2">
+                        <label for="cc" class="block font-bold">Cédula</label>
+                        <input type="text" [value]="tab.cc" [disabled]="true" pInputText id="cc" autofocus fluid />
+                    </div>
+
+                    <div class="mt-2">
+                        <label for="price" class="block font-bold">Total Horas</label>
+                        <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.totalHours" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                    </div>
+
+                    <div class="mt-2">
+                        <label for="price" class="block font-bold">Total Servicios</label>
+                        <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.totalServices" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                    </div>
+
+                    <div class="mt-2">
+                        <label for="price" class="block font-bold">Auxilio de Transporte</label>
+                        <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.transportAllowance" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                        @let auxDias = (tab.transportDays || 0) + (tab.legacyTransportDays || 0);
+                        <small class="text-surface-500">
+                            {{ auxDias }} {{ auxDias === 1 ? 'día' : 'días' }}
+                            @if (tab.legacyTransportDays > 0) {
+                                <span>· {{ tab.legacyTransportDays }} ya {{ tab.legacyTransportDays === 1 ? 'incluido' : 'incluidos' }} en las horas</span>
+                            }
+                        </small>
+                    </div>
+
+                    <div class="mt-2">
+                        <label for="price" class="block font-bold">Total a Pagar</label>
+                        <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.grandTotal" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                    </div>
                 </div>
 
-                <div class="mt-2">
-                    <label for="price" class="block font-bold">Total Horas</label>
-                    <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.totalHours" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
-                </div>
+                <p-accordion>
+                    <p-accordion-panel class="mt-4" [value]="0">
+                        <p-accordion-header class="font-bold">Horas Trabajadas </p-accordion-header>
+                        <p-accordion-content>
+                            <app-table [parentId]="''" [tableSettings]="tableSettingsHours" [title]="'Horas'" [data]="tab.hours" />
+                        </p-accordion-content>
+                    </p-accordion-panel>
 
-                <div class="mt-2">
-                    <label for="price" class="block font-bold">Total Servicios</label>
-                    <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.totalServices" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
-                </div>
-
-                <div class="mt-2">
-                    <label for="price" class="block font-bold">Auxilio de Transporte</label>
-                    <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.transportAllowance" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
-                    @let auxDias = (tab.transportDays || 0) + (tab.legacyTransportDays || 0);
-                    <small class="text-surface-500">
-                        {{ auxDias }} {{ auxDias === 1 ? 'día' : 'días' }}
-                        @if (tab.legacyTransportDays > 0) {
-                        <span>· {{ tab.legacyTransportDays }} ya {{ tab.legacyTransportDays === 1 ? 'incluido' : 'incluidos' }} en las horas</span>
-                        }
-                    </small>
-                </div>
-
-                <div class="mt-2">
-                    <label for="price" class="block font-bold">Total a Pagar</label>
-                    <p-inputnumber id="price" [disabled]="true" [(ngModel)]="tab.grandTotal" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
-                </div>
-            </div>
-
-            <p-accordion>
-                <p-accordion-panel class="mt-4" [value]="0">
-                    <p-accordion-header class="font-bold">Horas Trabajadas </p-accordion-header>
-                    <p-accordion-content>
-                        <app-table [parentId]="''" [tableSettings]="tableSettingsHours" [title]="'Horas'" [data]="tab.hours" />
-                    </p-accordion-content>
-                </p-accordion-panel>
-
-                <p-accordion-panel class="mt-4" [value]="1">
-                    <p-accordion-header class="font-bold">Servicios Prestados </p-accordion-header>
-                    <p-accordion-content>
-                        <app-table [parentId]="''" [tableSettings]="tableSettingsServices" [title]="'Horas'" [data]="tab.services" />
-                    </p-accordion-content>
-                </p-accordion-panel>
-            </p-accordion>
-        </p-accordion-content>
-    </p-accordion-panel>
+                    <p-accordion-panel class="mt-4" [value]="1">
+                        <p-accordion-header class="font-bold">Servicios Prestados </p-accordion-header>
+                        <p-accordion-content>
+                            <app-table [parentId]="''" [tableSettings]="tableSettingsServices" [title]="'Horas'" [data]="tab.services" />
+                        </p-accordion-content>
+                    </p-accordion-panel>
+                </p-accordion>
+            </p-accordion-content>
+        </p-accordion-panel>
     }
 </p-accordion>
 
@@ -91,29 +91,31 @@
             <span class="text-base">{{ selectedEmployee()?.employee }}</span>
         </div>
 
-        @let currentReceipt = selectedReceipt(); @if (currentReceipt) {
-        <div class="border border-gray-200 rounded-lg p-3 mb-4">
-            <div class="flex items-start gap-3">
-                <i class="pi pi-paperclip mt-1"></i>
-                <div class="flex-1 min-w-0">
-                    <div class="font-semibold text-sm break-all">{{ currentReceipt.fileName }}</div>
-                    <div class="text-xs text-gray-600 mt-1">{{ formatSize(currentReceipt.size) }} · Cargado el {{ currentReceipt.uploadedAt | date: 'longDate' }}</div>
+        @let currentReceipt = selectedReceipt();
+        @if (currentReceipt) {
+            <div class="border border-gray-200 rounded-lg p-3 mb-4">
+                <div class="flex items-start gap-3">
+                    <i class="pi pi-paperclip mt-1"></i>
+                    <div class="flex-1 min-w-0">
+                        <div class="font-semibold text-sm break-all">{{ currentReceipt.fileName }}</div>
+                        <div class="text-xs text-gray-600 mt-1">{{ formatSize(currentReceipt.size) }} · Cargado el {{ currentReceipt.uploadedAt | date: 'longDate' }}</div>
+                    </div>
+                    <a [href]="currentReceipt.url" target="_blank" rel="noopener" class="text-sm font-semibold underline">Ver</a>
                 </div>
-                <a [href]="currentReceipt.url" target="_blank" rel="noopener" class="text-sm font-semibold underline">Ver</a>
+                <p-button label="Eliminar Comprobante" icon="pi pi-trash" severity="danger" text class="mt-2" (click)="deleteReceipt()" />
             </div>
-            <p-button label="Eliminar Comprobante" icon="pi pi-trash" severity="danger" text class="mt-2" (click)="deleteReceipt()" />
-        </div>
         }
 
         <input #receiptInput type="file" class="hidden" accept="image/png,image/jpeg,image/webp,application/pdf" (change)="onFileSelected($event)" />
         <p-button label="Seleccionar Archivo" icon="pi pi-paperclip" severity="secondary" (click)="receiptInput.click()" />
 
-        @let picked = selectedFile(); @if (picked) {
-        <div class="flex items-center gap-2 mt-3 text-sm">
-            <i class="pi pi-check text-green-700"></i>
-            <span class="font-semibold break-all">{{ picked.name }}</span>
-            <span class="text-gray-600">{{ formatSize(picked.size) }}</span>
-        </div>
+        @let picked = selectedFile();
+        @if (picked) {
+            <div class="flex items-center gap-2 mt-3 text-sm">
+                <i class="pi pi-check text-green-700"></i>
+                <span class="font-semibold break-all">{{ picked.name }}</span>
+                <span class="text-gray-600">{{ formatSize(picked.size) }}</span>
+            </div>
         }
 
         <div class="text-xs text-gray-600 mt-3">JPG, PNG, WEBP o PDF. Máximo 3 MB.</div>

@@ -57,30 +57,30 @@
     </div>
 
     @if (result()) {
-    <div class="card w-full max-w-4xl">
-        <div class="flex items-center gap-3 mb-5">
-            <i class="pi pi-list text-black text-2xl"></i>
-            <h3 class="font-bold text-xl md:text-2xl text-gray-900">Resultado</h3>
-        </div>
+        <div class="card w-full max-w-4xl">
+            <div class="flex items-center gap-3 mb-5">
+                <i class="pi pi-list text-black text-2xl"></i>
+                <h3 class="font-bold text-xl md:text-2xl text-gray-900">Resultado</h3>
+            </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            @for (row of result(); track row.label) {
-            <div class="rounded-xl border border-gray-200 bg-gray-50 p-3 flex flex-col">
-                <span class="text-xs uppercase tracking-wide text-gray-500 mb-1">{{ row.label }}</span>
-                @if (row.type === 'currency') {
-                <span class="font-bold text-base text-gray-900">{{ row.value | currency: 'COP':'symbol':'1.0-0' }}</span>
-                } @else {
-                <span class="font-bold text-base text-gray-900">{{ row.value | number: '1.0-2' }}</span>
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                @for (row of result(); track row.label) {
+                    <div class="rounded-xl border border-gray-200 bg-gray-50 p-3 flex flex-col">
+                        <span class="text-xs uppercase tracking-wide text-gray-500 mb-1">{{ row.label }}</span>
+                        @if (row.type === 'currency') {
+                            <span class="font-bold text-base text-gray-900">{{ row.value | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
+                        } @else {
+                            <span class="font-bold text-base text-gray-900">{{ row.value | number: '1.0-2' }}</span>
+                        }
+                    </div>
                 }
             </div>
-            }
-        </div>
 
-        <div class="mt-5 flex justify-between items-center bg-black text-white rounded-xl p-4">
-            <span class="text-sm uppercase tracking-wider text-gray-300">Total a Pagar</span>
-            <span class="font-bold text-2xl">{{ total() | currency: 'COP':'symbol':'1.0-0' }}</span>
+            <div class="mt-5 flex justify-between items-center bg-black text-white rounded-xl p-4">
+                <span class="text-sm uppercase tracking-wider text-gray-300">Total a Pagar</span>
+                <span class="font-bold text-2xl">{{ total() | currency: 'COP' : 'symbol' : '1.0-0' }}</span>
+            </div>
         </div>
-    </div>
     }
 </div>
 

@@ -20,119 +20,122 @@
         </div>
     </div>
 
-    @if (searched() && !loading()) { @if (events().length) {
-    <div class="card w-full">
-        <div class="flex items-center gap-3 mb-5">
-            <i class="pi pi-calendar text-black text-4xl"></i>
-            <div>
-                <h3 class="font-bold text-xl md:text-2xl mb-0 text-gray-900">Mis Eventos</h3>
-                @if (employeeName()) {
-                <p class="text-sm text-gray-500">{{ employeeName() }}</p>
-                }
-            </div>
-        </div>
-
-        <p-accordion>
-            @for (ev of events(); track ev.eventId) {
-            <p-accordion-panel [value]="ev.eventId">
-                <p-accordion-header>
-                    <ng-template #toggleicon let-active="active">
-                        @if (active) {
-                        <i class="pi pi-minus"></i>
-                        } @else {
-                        <i class="pi pi-plus"></i>
+    @if (searched() && !loading()) {
+        @if (events().length) {
+            <div class="card w-full">
+                <div class="flex items-center gap-3 mb-5">
+                    <i class="pi pi-calendar text-black text-4xl"></i>
+                    <div>
+                        <h3 class="font-bold text-xl md:text-2xl mb-0 text-gray-900">Mis Eventos</h3>
+                        @if (employeeName()) {
+                            <p class="text-sm text-gray-500">{{ employeeName() }}</p>
                         }
-                    </ng-template>
-
-                    <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-3 w-full">
-                        <div class="flex flex-col text-left min-w-0">
-                            <span class="font-bold text-gray-900 truncate">{{ ev.description }}</span>
-                            <span class="text-xs text-gray-500 truncate">{{ ev.date | date: 'd \'de\' MMMM \'de\' y':'es' }} · {{ ev.location }}</span>
-                        </div>
-
-                        <div class="flex flex-wrap items-center justify-start md:justify-end gap-2 md:gap-3 md:mr-4">
-                            <div class="flex items-center gap-1 whitespace-nowrap">
-                                <span class="text-xs uppercase text-gray-500">Total Horas:</span>
-                                <span class="font-semibold text-gray-900">{{ eventTotalHours(ev) | number: '1.0-2' }}</span>
-                            </div>
-                            <p-button icon="pi pi-plus" label="Agregar Horas" severity="secondary" size="small" (click)="openNew(ev); $event.stopPropagation()" />
-                        </div>
                     </div>
-                </p-accordion-header>
-                <p-accordion-content>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 text-sm md:text-base">
-                        <div>
-                            <span class="font-semibold text-gray-700">Cliente:</span>
-                            <span class="ml-1 text-gray-900">{{ ev.owner }}</span>
-                        </div>
-                        <div>
-                            <span class="font-semibold text-gray-700">Ubicación:</span>
-                            <span class="ml-1 text-gray-900">{{ ev.location }}</span>
-                        </div>
-                    </div>
+                </div>
 
-                    <div class="overflow-x-auto -mx-2 sm:mx-0">
-                        <p-table [value]="ev.hours" [tableStyle]="{ 'min-width': '40rem' }" responsiveLayout="scroll">
-                            <ng-template #header>
-                                <tr>
-                                    <th>Fecha</th>
-                                    <th>Hora Inicio</th>
-                                    <th>Hora Fin</th>
-                                    <th>Horas</th>
-                                    <th>Estado</th>
-                                    <th>Observaciones</th>
-                                    <th></th>
-                                </tr>
-                            </ng-template>
-                            <ng-template #body let-h>
-                                <tr>
-                                    <td>{{ h.startTime | date: 'd MMM y':'es' }}</td>
-                                    <td>{{ h.startTime | date: 'h:mm a' }}</td>
-                                    <td>{{ h.endTime | date: 'h:mm a' }}</td>
-                                    <td>{{ diffHours(h.startTime, h.endTime) | number: '1.0-2' }}</td>
-                                    <td>
-                                        <p-tag [value]="getHourLabel(h)" [severity]="getHourSeverity(h)" />
-                                    </td>
-                                    <td class="text-sm text-gray-700">{{ h.observations || '—' }}</td>
-                                    <td>
-                                        <div class="flex items-center gap-2">
-                                            @if (canEdit(h)) {
-                                            <p-button icon="pi pi-pencil" severity="secondary" [rounded]="true" [outlined]="true" pTooltip="Editar horas" tooltipPosition="top" (click)="openEdit(ev, h)" />
-                                            } @if (canDelete(h)) {
-                                            <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [outlined]="true" pTooltip="Eliminar" tooltipPosition="top" (click)="deleteHour(h)" />
-                                            }
+                <p-accordion>
+                    @for (ev of events(); track ev.eventId) {
+                        <p-accordion-panel [value]="ev.eventId">
+                            <p-accordion-header>
+                                <ng-template #toggleicon let-active="active">
+                                    @if (active) {
+                                        <i class="pi pi-minus"></i>
+                                    } @else {
+                                        <i class="pi pi-plus"></i>
+                                    }
+                                </ng-template>
+
+                                <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-3 w-full">
+                                    <div class="flex flex-col text-left min-w-0">
+                                        <span class="font-bold text-gray-900 truncate">{{ ev.description }}</span>
+                                        <span class="text-xs text-gray-500 truncate">{{ ev.date | date: "d 'de' MMMM 'de' y" : 'es' }} · {{ ev.location }}</span>
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center justify-start md:justify-end gap-2 md:gap-3 md:mr-4">
+                                        <div class="flex items-center gap-1 whitespace-nowrap">
+                                            <span class="text-xs uppercase text-gray-500">Total Horas:</span>
+                                            <span class="font-semibold text-gray-900">{{ eventTotalHours(ev) | number: '1.0-2' }}</span>
                                         </div>
-                                    </td>
-                                </tr>
-                            </ng-template>
-                            <ng-template #emptymessage>
-                                <tr>
-                                    <td colspan="7" class="text-center text-gray-500 py-4">No hay horas registradas en este evento.</td>
-                                </tr>
-                            </ng-template>
-                        </p-table>
-                    </div>
-                </p-accordion-content>
-            </p-accordion-panel>
-            }
-        </p-accordion>
-    </div>
-    } @else {
-    <div class="relative overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 via-sky-50 to-white shadow-sm p-8">
-        <div class="absolute -top-12 -right-12 w-40 h-40 rounded-full bg-blue-200/40 blur-2xl"></div>
-        <div class="absolute -bottom-16 -left-10 w-48 h-48 rounded-full bg-sky-200/40 blur-2xl"></div>
+                                        <p-button icon="pi pi-plus" label="Agregar Horas" severity="secondary" size="small" (click)="openNew(ev); $event.stopPropagation()" />
+                                    </div>
+                                </div>
+                            </p-accordion-header>
+                            <p-accordion-content>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-4 text-sm md:text-base">
+                                    <div>
+                                        <span class="font-semibold text-gray-700">Cliente:</span>
+                                        <span class="ml-1 text-gray-900">{{ ev.owner }}</span>
+                                    </div>
+                                    <div>
+                                        <span class="font-semibold text-gray-700">Ubicación:</span>
+                                        <span class="ml-1 text-gray-900">{{ ev.location }}</span>
+                                    </div>
+                                </div>
 
-        <div class="relative flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
-            <div class="flex items-center justify-center w-14 h-14 rounded-full bg-blue-100 border border-blue-200 shrink-0">
-                <i class="pi pi-info-circle text-blue-600 text-2xl"></i>
+                                <div class="overflow-x-auto -mx-2 sm:mx-0">
+                                    <p-table [value]="ev.hours" [tableStyle]="{ 'min-width': '40rem' }" responsiveLayout="scroll">
+                                        <ng-template #header>
+                                            <tr>
+                                                <th>Fecha</th>
+                                                <th>Hora Inicio</th>
+                                                <th>Hora Fin</th>
+                                                <th>Horas</th>
+                                                <th>Estado</th>
+                                                <th>Observaciones</th>
+                                                <th></th>
+                                            </tr>
+                                        </ng-template>
+                                        <ng-template #body let-h>
+                                            <tr>
+                                                <td>{{ h.startTime | date: 'd MMM y' : 'es' }}</td>
+                                                <td>{{ h.startTime | date: 'h:mm a' }}</td>
+                                                <td>{{ h.endTime | date: 'h:mm a' }}</td>
+                                                <td>{{ diffHours(h.startTime, h.endTime) | number: '1.0-2' }}</td>
+                                                <td>
+                                                    <p-tag [value]="getHourLabel(h)" [severity]="getHourSeverity(h)" />
+                                                </td>
+                                                <td class="text-sm text-gray-700">{{ h.observations || '—' }}</td>
+                                                <td>
+                                                    <div class="flex items-center gap-2">
+                                                        @if (canEdit(h)) {
+                                                            <p-button icon="pi pi-pencil" severity="secondary" [rounded]="true" [outlined]="true" pTooltip="Editar horas" tooltipPosition="top" (click)="openEdit(ev, h)" />
+                                                        }
+                                                        @if (canDelete(h)) {
+                                                            <p-button icon="pi pi-trash" severity="danger" [rounded]="true" [outlined]="true" pTooltip="Eliminar" tooltipPosition="top" (click)="deleteHour(h)" />
+                                                        }
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        </ng-template>
+                                        <ng-template #emptymessage>
+                                            <tr>
+                                                <td colspan="7" class="text-center text-gray-500 py-4">No hay horas registradas en este evento.</td>
+                                            </tr>
+                                        </ng-template>
+                                    </p-table>
+                                </div>
+                            </p-accordion-content>
+                        </p-accordion-panel>
+                    }
+                </p-accordion>
             </div>
-            <div class="flex flex-col">
-                <h3 class="font-semibold text-lg text-blue-900">Sin eventos</h3>
-                <p class="text-blue-800/80 mt-1">No se encontraron eventos asociados a esta cédula.</p>
+        } @else {
+            <div class="relative overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 via-sky-50 to-white shadow-sm p-8">
+                <div class="absolute -top-12 -right-12 w-40 h-40 rounded-full bg-blue-200/40 blur-2xl"></div>
+                <div class="absolute -bottom-16 -left-10 w-48 h-48 rounded-full bg-sky-200/40 blur-2xl"></div>
+
+                <div class="relative flex flex-col sm:flex-row items-center sm:items-start gap-5 text-center sm:text-left">
+                    <div class="flex items-center justify-center w-14 h-14 rounded-full bg-blue-100 border border-blue-200 shrink-0">
+                        <i class="pi pi-info-circle text-blue-600 text-2xl"></i>
+                    </div>
+                    <div class="flex flex-col">
+                        <h3 class="font-semibold text-lg text-blue-900">Sin eventos</h3>
+                        <p class="text-blue-800/80 mt-1">No se encontraron eventos asociados a esta cédula.</p>
+                    </div>
+                </div>
             </div>
-        </div>
-    </div>
-    } }
+        }
+    }
 </div>
 
 <p-dialog [(visible)]="hourDialog" [style]="{ width: '90vw', maxWidth: '480px' }" [breakpoints]="{ '640px': '95vw' }" [header]="dialogTitle" [modal]="true" (onHide)="closeDialog()">

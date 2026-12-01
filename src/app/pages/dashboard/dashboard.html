@@ -20,7 +20,7 @@
 
 <ng-container *ngIf="loadingCards(); else cardsContent">
     <div class="grid grid-cols-12 gap-4 mb-4">
-        <div class="col-span-12 lg:col-span-6 xl:col-span-3" *ngFor="let i of [1,2,3,4]">
+        <div class="col-span-12 lg:col-span-6 xl:col-span-3" *ngFor="let i of [1, 2, 3, 4]">
             <div class="card mb-0">
                 <div class="flex justify-between mb-4">
                     <div class="flex-1">
@@ -32,7 +32,7 @@
                 <p-skeleton width="80%" height="0.875rem" />
             </div>
         </div>
-        <div class="col-span-12 lg:col-span-6 xl:col-span-4" *ngFor="let i of [1,2,3]">
+        <div class="col-span-12 lg:col-span-6 xl:col-span-4" *ngFor="let i of [1, 2, 3]">
             <div class="card mb-0">
                 <div class="flex justify-between">
                     <div class="flex-1">
@@ -101,7 +101,7 @@
                 <div class="flex justify-between mb-4">
                     <div>
                         <span class="block text-muted-color font-medium mb-2">Costo de horas</span>
-                        <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ c.totalHourCost | currency: 'COP':'symbol':'1.0-0' }}</div>
+                        <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ c.totalHourCost | currency: 'COP' : 'symbol' : '1.0-0' }}</div>
                     </div>
                     <div class="flex items-center justify-center bg-purple-100 dark:bg-purple-400/10 rounded-border" style="width: 2.5rem; height: 2.5rem">
                         <i class="pi pi-clock text-purple-500 !text-xl"></i>
@@ -115,7 +115,7 @@
                 <div class="flex justify-between mb-4">
                     <div>
                         <span class="block text-muted-color font-medium mb-2">Ingresos</span>
-                        <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ c.totalRevenue | currency: 'COP':'symbol':'1.0-0' }}</div>
+                        <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ c.totalRevenue | currency: 'COP' : 'symbol' : '1.0-0' }}</div>
                     </div>
                     <div class="flex items-center justify-center bg-blue-100 dark:bg-blue-400/10 rounded-border" style="width: 2.5rem; height: 2.5rem">
                         <i class="pi pi-arrow-up text-blue-500 !text-xl"></i>
@@ -129,7 +129,7 @@
                 <div class="flex justify-between mb-4">
                     <div>
                         <span class="block text-muted-color font-medium mb-2">Costos</span>
-                        <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ c.totalCost | currency: 'COP':'symbol':'1.0-0' }}</div>
+                        <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ c.totalCost | currency: 'COP' : 'symbol' : '1.0-0' }}</div>
                     </div>
                     <div class="flex items-center justify-center bg-red-100 dark:bg-red-400/10 rounded-border" style="width: 2.5rem; height: 2.5rem">
                         <i class="pi pi-arrow-down text-red-500 !text-xl"></i>
@@ -143,7 +143,7 @@
                 <div class="flex justify-between mb-4">
                     <div>
                         <span class="block text-muted-color font-medium mb-2">Utilidad</span>
-                        <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ c.totalUtility | currency: 'COP':'symbol':'1.0-0' }}</div>
+                        <div class="text-surface-900 dark:text-surface-0 font-medium text-xl">{{ c.totalUtility | currency: 'COP' : 'symbol' : '1.0-0' }}</div>
                     </div>
                     <div class="flex items-center justify-center bg-green-100 dark:bg-green-400/10 rounded-border" style="width: 2.5rem; height: 2.5rem">
                         <i class="pi pi-dollar text-green-500 !text-xl"></i>

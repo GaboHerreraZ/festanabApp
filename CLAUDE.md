@@ -20,8 +20,12 @@ npm test           # ng test (Karma + Jasmine)
   even inside a multi-step refactor that was approved as a whole.
 - Committing is covered by the `commit` skill (`.claude/skills/commit/SKILL.md`) — it encodes this
   repo's message convention and the two-repo rule.
-- **There are no tests.** Zero `.spec.ts` files exist, so `npm test` starts Karma against an empty
-  suite. If you add one, run just that file with `ng test --include='**/my-thing.spec.ts'`.
+- **Tests are few and targeted.** Karma + Jasmine specs live next to their subject (`api.spec.ts`,
+  `auth.interceptor.spec.ts`, `crud-list.spec.ts`); `npm run test:ci` runs them headless (on Windows set
+  `CHROME_BIN` to chrome.exe if Karma cannot find Chrome), `ng test --include='**/x.spec.ts'` runs one.
+  Add a spec when touching `ApiService`, the interceptor or `createCrudList`; UI components are not
+  unit-tested, verify them in the running app. Mock `AuthService` with `{ sessionReady, accessToken }`
+  rather than importing Supabase.
 - **There is no linter.** The Sakai-era `eslint.config.js` (unrunnable eslintrc-shaped config) and the
   eslint packages were removed. The pre-commit check is `npm run format` plus `npm run build` (strict TS
   with `noUnusedLocals`/`noUnusedParameters` + `strictTemplates`), so unused imports fail the build.

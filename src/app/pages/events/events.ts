@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -10,14 +10,14 @@ import { InputTextModule } from 'primeng/inputtext';
 import { Table as TablePrime, TableModule } from 'primeng/table';
 import { ToolbarModule } from 'primeng/toolbar';
 import { Event as EventFesta } from '../../core/models/event';
-import { BehaviorSubject, catchError, debounceTime, distinctUntilChanged, of, Subject, switchMap, takeUntil } from 'rxjs';
+import { BehaviorSubject, catchError, debounceTime, distinctUntilChanged, of, Subject, switchMap } from 'rxjs';
 import { EventsService } from './events.service';
 import { DatePickerModule } from 'primeng/datepicker';
 import { TextareaModule } from 'primeng/textarea';
 import { Router } from '@angular/router';
 import { ICustomer } from '../../core/models/customer';
 import { AutoCompleteCompleteEvent, AutoCompleteModule, AutoCompleteSelectEvent } from 'primeng/autocomplete';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { CustomerService } from '../customer/customer.service';
 import { TagModule } from 'primeng/tag';
 import { Table } from '../../shared/components/table/table';
@@ -51,6 +51,8 @@ import { NotificationService } from '@core/services/notification';
     templateUrl: './events.html'
 })
 export class Events {
+    private readonly destroyRef = inject(DestroyRef);
+
     readonly eventStatus = EVENT_STATUS_OPTIONS;
 
     eventService = inject(EventsService);
@@ -58,9 +60,6 @@ export class Events {
     customerService = inject(CustomerService);
 
     private readonly notify = inject(NotificationService);
-
-    destroy$ = new Subject<void>();
-
     selectedStatus: string | null = 'inQuote';
     searchValue: string = '';
 
@@ -81,7 +80,6 @@ export class Events {
     events$ = this.refresh$.pipe(
         switchMap((filters) =>
             this.eventService.getAllEvents(filters).pipe(
-                takeUntil(this.destroy$),
                 catchError(() => {
                     this.notify.error('No se pudo cargar las cotizaciones.');
                     return of([]);
@@ -167,15 +165,10 @@ export class Events {
 
     constructor(private fb: FormBuilder) {
         this.loadData();
-        this.searchInput$.pipe(debounceTime(400), distinctUntilChanged(), takeUntil(this.destroy$)).subscribe((value) => {
+        this.searchInput$.pipe(debounceTime(400), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef)).subscribe((value) => {
             this.searchValue = value;
             this.emitFilters();
         });
-    }
-
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
     }
 
     onFilterEvents(event: any) {
@@ -228,7 +221,7 @@ export class Events {
     clone(event: EventFesta) {
         this.eventService
             .cloneEvent(event._id!)
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (cloned) => {
                     this.goEventDetail({ ...cloned, _id: cloned.eventId });
@@ -244,7 +237,7 @@ export class Events {
 
         this.eventService
             .addEditEvents(event)
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (data) => {
                     this.notify.success('Evento guardado correctamente.');

@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AbstractControl, FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -8,7 +9,6 @@ import { ToastModule } from 'primeng/toast';
 import { DialogModule } from 'primeng/dialog';
 import { DatePickerModule } from 'primeng/datepicker';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { Subject, takeUntil } from 'rxjs';
 import { apiErrorMessage } from '../../core/http/api-error';
 import { eventStatusLabel, eventStatusSeverity } from '@core/models/event-status';
 import { EventsService } from '../events/events.service';
@@ -25,8 +25,9 @@ import { TableSettings } from '@core/models/table-setting';
     imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, AccordionModule, ToastModule, DialogModule, DatePickerModule, ConfirmDialogModule, LongDatePipe, Table],
     templateUrl: './employee-hours-record.html'
 })
-export class EmployeeHoursRecord implements OnDestroy {
-    private destroy$ = new Subject<void>();
+export class EmployeeHoursRecord {
+    private readonly destroyRef = inject(DestroyRef);
+
     private eventService = inject(EventsService);
     private readonly notify = inject(NotificationService);
     private readonly confirm = inject(ConfirmService);
@@ -84,7 +85,7 @@ export class EmployeeHoursRecord implements OnDestroy {
         this.loading.set(true);
         this.eventService
             .getEmployeeEventsByCc(value)
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (res) => {
                     const list = res ?? [];
@@ -169,7 +170,7 @@ export class EmployeeHoursRecord implements OnDestroy {
         this.confirm.delete('este registro de hora').subscribe(() => {
             this.eventService
                 .deleteHour(id)
-                .pipe(takeUntil(this.destroy$))
+                .pipe(takeUntilDestroyed(this.destroyRef))
                 .subscribe({
                     next: () => {
                         this.notify.success('Registro eliminado correctamente');
@@ -217,7 +218,7 @@ export class EmployeeHoursRecord implements OnDestroy {
         const isEdit = !!this.editingHourId;
         const request$ = isEdit ? this.eventService.editHour({ ...payload, _id: this.editingHourId } as any) : this.eventService.addNewHour(payload);
 
-        request$.pipe(takeUntil(this.destroy$)).subscribe({
+        request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
             next: () => {
                 this.notify.success(isEdit ? 'Hora actualizada correctamente' : 'Hora guardada correctamente');
                 this.closeDialog();
@@ -227,11 +228,6 @@ export class EmployeeHoursRecord implements OnDestroy {
                 this.notify.error(apiErrorMessage(error, 'No se pudo guardar la hora'));
             }
         });
-    }
-
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
     }
 
     private setForm() {

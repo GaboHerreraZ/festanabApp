@@ -1,443 +1,180 @@
-import { Component, computed, effect, inject, OnInit, Signal, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { filter, map, switchMap } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
-import { DialogModule } from 'primeng/dialog';
 import { ToolbarModule } from 'primeng/toolbar';
 import { SelectModule } from 'primeng/select';
-import { CommonModule } from '@angular/common';
-import { SelectButtonModule } from 'primeng/selectbutton';
-import { FormsModule } from '@angular/forms';
-import { SettingService } from '../../../settings/settings.service';
-import { IModule } from '../../../../core/models/module';
-import { debounceTime, distinctUntilChanged, map, of, Subject, switchMap, takeUntil } from 'rxjs';
-import { EventsService } from '../../events.service';
-import { ActivatedRoute } from '@angular/router';
-import { EventDetail, Item, Section } from '../../../../core/models/event-detail.model';
-import { Table } from '../../../../shared/components/table/table';
-import { sumColumns, TableFooter, TableSettings, TagSeverity } from '@core/models/table-setting';
-import { AutoCompleteCompleteEvent, AutoCompleteModule, AutoCompleteSelectEvent } from 'primeng/autocomplete';
-import { InventoryService } from '../../../inventory/inventory.service';
-import { Product } from '../../../../core/models/product';
-import { InputNumberModule } from 'primeng/inputnumber';
-import { RadioButtonModule } from 'primeng/radiobutton';
-import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
-import { CheckboxModule } from 'primeng/checkbox';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Table } from '@shared/components/table/table';
+import { sumColumns, TableFooter } from '@core/models/table-setting';
+import { EventDetail, Item, Section } from '@core/models/event-detail.model';
+import { IModule } from '@core/models/module';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
+import { SettingService } from '../../../settings/settings.service';
+import { EventsService } from '../../events.service';
+import { AIU_UTILITY_ITEM, applyAiuRates } from './aiu';
+import { adminSectionTable, clientSectionTable } from './quote-table-settings';
+import { QuoteItemDialog, QuoteItemDialogMode } from './quote-item-dialog/quote-item-dialog';
 
+const EMPTY_DETAIL: EventDetail = { _id: '', eventId: '', section: [] };
+
+/** Quote tab: sections (client + AIU) with their items; the header totals reload through `refreshTotals()`. */
 @Component({
     selector: 'app-quote',
-    imports: [CommonModule, Table, CheckboxModule, FormsModule, ButtonModule, TextareaModule, RadioButtonModule, ToolbarModule, DialogModule, SelectModule, SelectButtonModule, AutoCompleteModule, InputNumberModule, InputTextModule],
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [CommonModule, FormsModule, Table, ButtonModule, TextareaModule, ToolbarModule, SelectModule, QuoteItemDialog],
     templateUrl: './quote.html'
 })
-export class Quote implements OnInit {
-    submitted: boolean = false;
-    sections = signal<IModule[]>([]);
-    clientSections: Signal<Section[]> = computed(() => this.eventDetail().section.filter((s) => s.type === 'client'));
-    adminSections: Signal<Section[]> = computed(() => this.eventDetail().section.filter((s) => s.type === 'admin'));
-
-    inventory = signal<Product[]>([]);
-    inventorySearch: Product[] = [];
-
-    selectedSection!: IModule;
-    settingService = inject(SettingService);
-    eventService = inject(EventsService);
-    inventoryService = inject(InventoryService);
-    activeRoute = inject(ActivatedRoute);
+export class Quote {
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly settingService = inject(SettingService);
     private readonly notify = inject(NotificationService);
     private readonly confirm = inject(ConfirmService);
+    readonly eventService = inject(EventsService);
 
-    destroy$ = new Subject<void>();
-    itemSelected!: Product;
+    readonly eventId = this.eventService.eventId$;
+    readonly isCompleted = this.eventService.isEventCompleted$;
 
-    private searchTerm$ = new Subject<string>();
+    readonly modules = toSignal(this.settingService.getAllModule(), { initialValue: [] as IModule[] });
+    selectedModule: IModule | null = null;
 
-    eventDetail = signal<EventDetail>({
-        _id: '',
-        eventId: '',
-        description: '',
-        section: []
-    } as EventDetail);
+    readonly eventDetail = signal<EventDetail>(EMPTY_DETAIL);
+    readonly clientSections = computed(() => this.eventDetail().section.filter((s) => s.type === 'client'));
+    readonly adminSections = computed(() => this.eventDetail().section.filter((s) => s.type === 'admin'));
 
-    eventId = signal<string>('');
+    readonly dialogVisible = signal(false);
+    readonly dialogMode = signal<QuoteItemDialogMode>('client');
+    readonly dialogItem = signal<Item | null>(null);
+    private dialogSectionId = '';
 
-    currentSectionId!: string;
-
-    itemDialog: boolean = false;
-
-    isUtilityItem = false;
-    isItemDialogAdmin: boolean = false;
-    ownerList = [
-        { key: 'Propio', value: 'Propio' },
-        { key: 'Tercero', value: 'Tercero' }
-    ];
-
-    item: Item = {
-        _id: '',
-        name: '',
-        description: '',
-        quantity: 1,
-        rentalPrice: 0,
-        costPrice: 0,
-        owner: 'Propio',
-        done: false
-    };
-
-    tableSettings: TableSettings<Item> = {
-        globalFilters: ['name', 'description'],
-        columns: [
-            {
-                field: 'quantity',
-                title: 'Cantidad',
-                width: '5rem'
-            },
-            {
-                field: 'name',
-                title: 'Nombre',
-                width: '16rem'
-            },
-            {
-                field: 'done',
-                title: 'Estado',
-                width: '10rem',
-                type: 'tag'
-            },
-
-            {
-                format: 'cop',
-                field: 'costPrice',
-                title: 'Valor Costo',
-                width: '10rem'
-            },
-            {
-                format: 'cop',
-                field: 'rentalPrice',
-                title: 'Valor Alquiler',
-                width: '10rem'
-            },
-
-            {
-                field: 'owner',
-                title: 'Propietario',
-                width: '10rem'
-            }
-        ],
-        actions: [
-            {
-                id: 'edit',
-                icon: 'pi pi-pencil',
-                action: (row, ctx) => this.openNew(ctx.parentId!, row)
-            },
-            {
-                id: 'delete',
-                icon: 'pi pi-trash',
-                action: (row, ctx) => this.deleteItem(ctx.parentId!, row)
-            }
-        ],
-        tag: {
-            severity: (row) => this.getSeverity(row),
-            label: (row) => this.getSeverityLabel(row)
-        }
-    };
-
-    tableAdminSettings: TableSettings<Item> = {
-        globalFilters: ['name', 'description'],
-        columns: [
-            { field: 'name', title: 'Descripción', width: '16rem' },
-            { field: 'rentalPrice', title: 'Valor', width: '10rem', format: 'cop' }
-        ],
-        actions: [{ id: 'edit', icon: 'pi pi-pencil', action: (row, ctx) => this.openNew(ctx.parentId!, row, true) }]
-    };
+    readonly tableSettings = clientSectionTable({ edit: (sectionId, item) => this.openDialog(sectionId, item), remove: (sectionId, item) => this.deleteItem(sectionId, item) });
+    readonly tableAdminSettings = adminSectionTable({ edit: (sectionId, item) => this.openDialog(sectionId, item, true) });
 
     constructor() {
-        effect(() => {
-            const eventId = this.eventId();
-            if (eventId) this.getEventId(eventId);
-        });
-
-        const suggestions$ = this.searchTerm$.pipe(
-            debounceTime(300),
-            distinctUntilChanged(),
-            switchMap((term) => this.fetchSuggestions(term))
-        );
-
-        const suggestionsSignal = toSignal(suggestions$, { initialValue: [] });
-        effect(() => {
-            this.inventory.set(suggestionsSignal());
-        });
+        toObservable(this.eventId)
+            .pipe(
+                filter((id) => !!id),
+                switchMap((id) => this.eventService.getEventById(id)),
+                map((detail) => ({ ...detail, section: detail.section.map((s) => this.withFooter(s)) })),
+                takeUntilDestroyed()
+            )
+            .subscribe((detail) => this.eventDetail.set(detail));
     }
 
-    ngOnInit(): void {
-        this.getModules();
-        this.loadDetail();
+    openDialog(sectionId: string, item: Item | null, isAdmin = false) {
+        this.dialogSectionId = sectionId;
+        this.dialogMode.set(!isAdmin ? 'client' : item?.name === AIU_UTILITY_ITEM ? 'utility' : 'admin');
+        this.dialogItem.set(item);
+        this.dialogVisible.set(true);
     }
 
-    deleteItem(_: string, item: any) {
-        this.currentSectionId = _;
-        this.confirm.delete('el item', item.description).subscribe(() => {
-            this.eventService.deleteItem(this.eventId(), this.currentSectionId, item._id).subscribe({
-                next: (deletedItemId) => {
-                    this.eventDetail.update((event: EventDetail) => {
-                        const section = event.section.find((s) => s._id === this.currentSectionId);
-                        if (section) {
-                            const items = section.items.filter((i) => i._id !== deletedItemId);
-                            return {
-                                ...event,
-                                section: [...event.section.map((s) => (s._id === this.currentSectionId ? { ...s, items, footer: this.getFooterValues(items, s.type) } : s))]
-                            };
-                        }
-                        return event;
-                    });
-                }
-            });
-
-            this.eventService.eventId$.set('');
-            this.eventService.eventId$.set(this.eventId());
-
-            this.notify.success('Item eliminado correctamente');
-        });
-    }
-
-    getSeverity(item: Item): TagSeverity {
-        return item?.done ? 'success' : 'danger';
-    }
-
-    getSeverityLabel(item: Item): string {
-        return item?.done ? 'Completado' : 'Pendiente';
-    }
-
-    saveUtility() {
-        this.submitted = true;
-        if (!this.item.name || !this.item.rentalPrice) {
-            return;
-        }
-
-        const aiuSection = this.eventDetail().section.find((s) => s._id === this.currentSectionId);
-        const valuesItemsAiu = {
-            admin: this.item.rentalPrice * 0.1,
-            unexpected: this.item.rentalPrice * 0.1,
-            management: this.item.rentalPrice * 0.15,
-            accounting: this.item.rentalPrice * 0.07
-        };
-
-        const newSection = aiuSection?.items.map((item) => {
-            if (item.name === 'Administración') item.rentalPrice = valuesItemsAiu.admin;
-            if (item.name === 'Imprevistos') item.rentalPrice = valuesItemsAiu.unexpected;
-            if (item.name === 'Contabilidad') item.rentalPrice = valuesItemsAiu.accounting;
-            if (item.name === 'Gestión') item.rentalPrice = valuesItemsAiu.management;
-
-            return item;
-        });
-
-        this.eventService.updateAiuSection(this.currentSectionId, newSection!).subscribe({
-            next: (updated) => {
-                if (updated) {
-                    this.eventDetail.update((event: EventDetail) => {
-                        const section = event.section.find((s) => s._id === this.currentSectionId);
-                        if (section) {
-                            return {
-                                ...event,
-                                section: [
-                                    ...event.section.map((s) =>
-                                        s._id === this.currentSectionId
-                                            ? {
-                                                  ...s,
-                                                  items: newSection!,
-                                                  footer: this.getFooterValues(newSection!, s.type)
-                                              }
-                                            : s
-                                    )
-                                ]
-                            };
-                        }
-                        return event;
-                    });
-
-                    this.eventService.eventId$.set('');
-                    this.eventService.eventId$.set(this.eventId());
-
-                    this.notify.success('Sección AIU actualizada correctamente.');
-
-                    this.isUtilityItem = false;
-                    this.isItemDialogAdmin = false;
-                    this.itemDialog = false;
-                }
-            }
-        });
-    }
-
-    onSelectItem(item: AutoCompleteSelectEvent) {
-        this.itemSelected = item.value;
-        this.item.rentalPrice = item.value.rentalPrice;
-        this.item.description = item.value.description || '';
-    }
-    onChangeQuantity(event: number) {
-        this.item.quantity = event;
-        this.item.rentalPrice = Math.round(event * (this.itemSelected.rentalPrice || 0));
-    }
-
-    deleteSection(sectionId: string) {
-        this.confirm.delete('la sección').subscribe(() => {
-            this.eventService.deleteSection(this.eventId(), sectionId).subscribe({
-                next: () => {
-                    this.eventDetail.update((event: EventDetail) => {
-                        return {
-                            ...event,
-                            section: event.section.filter((s) => s._id !== sectionId)
-                        };
-                    });
-
-                    this.eventService.eventId$.set('');
-                    this.eventService.eventId$.set(this.eventId());
-
-                    this.notify.success('Sección eliminada correctamente.');
-                }
-            });
-        });
-    }
-
-    saveItem() {
-        this.submitted = true;
-        if (!this.item.name || !this.item.rentalPrice || this.item.quantity < 1) {
-            return;
-        }
-        this.itemDialog = false;
-
-        this.eventService.saveItemSection(this.eventId(), this.currentSectionId, this.item).subscribe({
-            next: (saved) => {
-                this.submitted = false;
-                this.itemSelected = {} as Product;
-                this.item = {
-                    quantity: 1,
-                    owner: 'Propio'
-                } as Item;
-
-                this.eventDetail.update((event: EventDetail) => {
-                    let section = event.section.find((s) => s._id === this.currentSectionId);
-                    if (section) {
-                        const itemToAdd = section.items.find((i) => i._id === saved._id);
-                        if (itemToAdd) {
-                            const items = section.items.map((i) => (i._id === itemToAdd._id ? saved : i));
-                            section = {
-                                ...section,
-                                items,
-                                footer: this.getFooterValues(items, section.type)
-                            };
-                        } else {
-                            section = {
-                                ...section,
-                                footer: this.getFooterValues([...section.items, saved], section.type),
-                                items: [...section.items, saved]
-                            };
-                        }
-                    }
-
-                    return { ...event, section: [...event.section.map((s) => (s._id !== this.currentSectionId ? s : section!))] };
-                });
-
-                this.eventService.eventId$.set('');
-                this.eventService.eventId$.set(this.eventId());
-
-                this.notify.success('Se ha guardado el item correctamente.');
-            }
-        });
+    onDialogSave(item: Item) {
+        if (this.dialogMode() === 'utility') this.saveUtility(item);
+        else this.saveItem(item);
     }
 
     saveSection() {
-        this.eventService.saveSection(this.eventId(), this.selectedSection.module!).subscribe({
-            next: (section) => {
-                this.eventDetail.update((event: EventDetail) => {
-                    const newSection: Section = { ...section, items: [] };
-                    return {
-                        ...event,
-                        section: [...event.section, newSection]
-                    };
-                });
+        const module = this.selectedModule?.module;
+        if (!module) return;
 
-                this.notify.success('Se ha guardado la sección correctamente.');
-            }
-        });
-    }
-
-    openNew(sectionId: string, item: any, isAdmin = false) {
-        this.currentSectionId = sectionId;
-        this.isItemDialogAdmin = isAdmin;
-        this.itemDialog = true;
-        if (item) {
-            this.item = item;
-            this.itemSelected = {
-                rentalPrice: this.item.rentalPrice / this.item.quantity
-            } as Product;
-            this.isUtilityItem = item.name === 'Utilidad';
-            return;
-        }
-
-        this.isUtilityItem = false;
-    }
-
-    hideDialog() {
-        this.itemDialog = false;
-        this.item = {} as Item;
-    }
-
-    search(event: AutoCompleteCompleteEvent) {
-        this.item.name = event.query;
-        this.searchTerm$.next(event.query);
-    }
-
-    saveDescription(sectionId: string, description: string) {
-        this.eventService.editSectionDescription(this.eventId(), sectionId, description).subscribe({
-            next: () => {
-                this.notify.success('Descripción actualizada correctamente.');
-            }
-        });
-    }
-
-    private getEventId(eventId: string) {
         this.eventService
-            .getEventById(eventId)
+            .saveSection(this.eventId(), module)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((section) => {
+                this.eventDetail.update((detail) => ({ ...detail, section: [...detail.section, this.withFooter({ ...section, items: [] })] }));
+                this.selectedModule = null;
+                this.notify.success('Se ha guardado la sección correctamente.');
+            });
+    }
+
+    deleteSection(sectionId: string) {
+        this.confirm
+            .delete('la sección')
             .pipe(
-                map((event) => ({
-                    ...event,
-                    section: event.section.map((section) => ({ ...section, footer: this.getFooterValues(section.items, section.type) }))
-                }))
+                switchMap(() => this.eventService.deleteSection(this.eventId(), sectionId)),
+                takeUntilDestroyed(this.destroyRef)
             )
-            .subscribe({
-                next: (data: EventDetail) => {
-                    this.eventDetail.set(data);
-                }
+            .subscribe(() => {
+                this.eventDetail.update((detail) => ({ ...detail, section: detail.section.filter((s) => s._id !== sectionId) }));
+                this.eventService.refreshTotals();
+                this.notify.success('Sección eliminada correctamente.');
             });
     }
 
-    private getModules() {
-        this.settingService
-            .getAllModule()
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: (modules) => {
-                    this.sections.set(modules);
-                }
+    onDescriptionChange(sectionId: string, description: string) {
+        this.eventDetail.update((detail) => ({ ...detail, section: detail.section.map((s) => (s._id === sectionId ? { ...s, description } : s)) }));
+    }
+
+    saveDescription(section: Section) {
+        this.eventService
+            .editSectionDescription(this.eventId(), section._id, section.description)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => this.notify.success('Descripción actualizada correctamente.'));
+    }
+
+    private saveItem(item: Item) {
+        const sectionId = this.dialogSectionId;
+        this.eventService
+            .saveItemSection(this.eventId(), sectionId, item)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((saved) => {
+                this.updateSectionItems(sectionId, (items) => (items.some((i) => i._id === saved._id) ? items.map((i) => (i._id === saved._id ? saved : i)) : [...items, saved]));
+                this.dialogVisible.set(false);
+                this.eventService.refreshTotals();
+                this.notify.success('Se ha guardado el item correctamente.');
             });
     }
 
-    private loadDetail() {
-        this.activeRoute.parent?.params.subscribe((params) => {
-            this.eventId.set(params['id'] || '');
-        });
+    /** The AIU utility drives every rate line of its section; the API stores the whole recomputed section. */
+    private saveUtility(utility: Item) {
+        const sectionId = this.dialogSectionId;
+        const section = this.eventDetail().section.find((s) => s._id === sectionId);
+        if (!section) return;
+
+        const items = applyAiuRates(
+            section.items.map((i) => (i._id === utility._id ? utility : i)),
+            utility.rentalPrice
+        );
+
+        this.eventService
+            .updateAiuSection(sectionId, items)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe(() => {
+                this.updateSectionItems(sectionId, () => items);
+                this.dialogVisible.set(false);
+                this.eventService.refreshTotals();
+                this.notify.success('Sección AIU actualizada correctamente.');
+            });
     }
 
-    private fetchSuggestions(term: string) {
-        if (!term || term.length < 2) {
-            return of([]);
-        }
+    private deleteItem(sectionId: string, item: Item) {
+        this.confirm
+            .delete('el item', item.name)
+            .pipe(
+                switchMap(() => this.eventService.deleteItem(this.eventId(), sectionId, item._id)),
+                takeUntilDestroyed(this.destroyRef)
+            )
+            .subscribe((deletedItemId) => {
+                this.updateSectionItems(sectionId, (items) => items.filter((i) => i._id !== deletedItemId));
+                this.eventService.refreshTotals();
+                this.notify.success('Item eliminado correctamente');
+            });
+    }
 
-        return this.inventoryService.getItemInventoryByName(term);
+    private updateSectionItems(sectionId: string, mutate: (items: Item[]) => Item[]) {
+        this.eventDetail.update((detail) => ({
+            ...detail,
+            section: detail.section.map((s) => (s._id === sectionId ? this.withFooter({ ...s, items: mutate(s.items) }) : s))
+        }));
     }
 
     /** Admin (AIU) sections only carry a rental total; client sections also total the cost. */
-    private getFooterValues(items: Item[], type: string): TableFooter<Item> {
-        return sumColumns(items, type === 'admin' ? ['rentalPrice'] : ['rentalPrice', 'costPrice']);
+    private withFooter(section: Section): Section {
+        const footer: TableFooter<Item> = sumColumns(section.items, section.type === 'admin' ? ['rentalPrice'] : ['rentalPrice', 'costPrice']);
+        return { ...section, footer };
     }
 }

@@ -1,7 +1,8 @@
-import { Component, inject, input, signal } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { EventsService } from '../../../../events.service';
-import { BehaviorSubject, filter, switchMap } from 'rxjs';
+import { merge, Subject, switchMap } from 'rxjs';
+import { refreshable } from '@shared/utils/refreshable';
 import { CommonModule } from '@angular/common';
 import { AccordionModule } from 'primeng/accordion';
 import { InputTextModule } from 'primeng/inputtext';
@@ -31,38 +32,33 @@ const MAX_RECEIPT_BYTES = 3 * 1024 * 1024;
     templateUrl: './event-billing.html',
     styleUrls: ['./event-billing.scss'],
     standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [CommonModule, AccordionModule, InputTextModule, InputNumberModule, FormsModule, Table, ButtonModule, TooltipModule, DialogModule]
 })
 export class EventBilling {
-    refresh$ = new BehaviorSubject<void>(undefined);
+    private readonly destroyRef = inject(DestroyRef);
+
+    private readonly clipboard = inject(Clipboard);
+
+    private readonly refresh$ = new Subject<void>();
 
     private readonly notify = inject(NotificationService);
 
     private readonly confirm = inject(ConfirmService);
 
-    eventId = input<string>();
-    eventService = inject(EventsService);
+    readonly eventId = input.required<string>();
+    readonly eventService = inject(EventsService);
 
     private readonly publicLink = inject(PublicLinkService);
-
-    eventId$ = toObservable(this.eventId);
 
     readonly tableSettingsHours = hoursTableSettings<IBillingHourRecord>();
 
     readonly tableSettingsServices = servicesTableSettings<IBillingServiceRecord>();
 
-    eventBilling$ = this.refresh$.pipe(
-        switchMap(() =>
-            this.eventId$.pipe(
-                filter((id) => !!id),
-                switchMap((id) => this.eventService.getEventBilling(id!))
-            )
-        )
-    );
+    /** Reloads on its own refresh (receipts) and when "Liquidar Evento" runs in the parent tab. */
+    readonly eventBilling = refreshable(this.eventId, merge(this.refresh$, this.eventService.settlementRefresh$), (id) => this.eventService.getEventBilling(id), null);
 
-    eventBilling = toSignal(this.eventBilling$, { initialValue: null });
-
-    receiptDialog = false;
+    readonly receiptDialog = signal(false);
 
     selectedEmployee = signal<IEmployeeBilling | null>(null);
 
@@ -70,13 +66,11 @@ export class EventBilling {
 
     selectedReceipt = signal<IPaymentReceipt | null>(null);
 
-    constructor(private clipboard: Clipboard) {}
-
     openReceiptDialog(employee: IEmployeeBilling) {
         this.selectedEmployee.set(employee);
         this.selectedReceipt.set(employee?.paymentReceipt ?? null);
         this.selectedFile.set(null);
-        this.receiptDialog = true;
+        this.receiptDialog.set(true);
     }
 
     closeReceiptDialog() {
@@ -117,15 +111,18 @@ export class EventBilling {
 
         if (!file || !employee || !eventId) return;
 
-        this.eventService.uploadPaymentReceipt(eventId, employee.employeeId, file).subscribe({
-            next: () => {
-                this.notify.success('Comprobante de pago cargado');
-                this.receiptDialog = false;
-                this.selectedFile.set(null);
-                this.refresh$.next();
-            },
-            error: (err: unknown) => this.notifyError(err)
-        });
+        this.eventService
+            .uploadPaymentReceipt(eventId, employee.employeeId, file)
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe({
+                next: () => {
+                    this.notify.success('Comprobante de pago cargado');
+                    this.receiptDialog.set(false);
+                    this.selectedFile.set(null);
+                    this.refresh$.next();
+                },
+                error: (err: unknown) => this.notifyError(err)
+            });
     }
 
     deleteReceipt() {
@@ -134,29 +131,33 @@ export class EventBilling {
 
         if (!employee || !eventId) return;
 
-        this.confirm.confirm('Se eliminará el comprobante de pago de este empleado. El empleado dejará de verlo en su link.').subscribe(() => {
-            this.eventService.deletePaymentReceipt(eventId, employee.employeeId).subscribe({
+        this.confirm
+            .confirm('Se eliminará el comprobante de pago de este empleado. El empleado dejará de verlo en su link.')
+            .pipe(
+                switchMap(() => this.eventService.deletePaymentReceipt(eventId, employee.employeeId)),
+                takeUntilDestroyed(this.destroyRef)
+            )
+            .subscribe({
                 next: () => {
                     this.notify.success('Comprobante de pago eliminado');
-                    this.receiptDialog = false;
+                    this.receiptDialog.set(false);
                     this.selectedReceipt.set(null);
                     this.refresh$.next();
                 },
                 error: (err: unknown) => this.notifyError(err)
             });
-        });
     }
 
     private notifyError(err: unknown) {
         this.notify.error(apiErrorMessage(err, 'No se pudo completar la operación'));
     }
 
-    seeBilling(employee: any) {
-        this.publicLink.openInNewTab(this.publicLink.employeeBilling(this.eventId()!, employee._id));
+    seeBilling(employee: IEmployeeBilling) {
+        this.publicLink.openInNewTab(this.publicLink.employeeBilling(this.eventId(), employee._id));
     }
 
-    copyBillingLink(employee: any) {
-        this.clipboard.copy(this.publicLink.employeeBilling(this.eventId()!, employee._id));
+    copyBillingLink(employee: IEmployeeBilling) {
+        this.clipboard.copy(this.publicLink.employeeBilling(this.eventId(), employee._id));
         this.notify.success('Link del comprobante copiado al portapapeles');
     }
 }

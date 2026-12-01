@@ -1,107 +1,78 @@
-import { Component, computed, inject, input, OnDestroy } from '@angular/core';
-import { AbstractControl, FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, switchMap } from 'rxjs';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
-import { ToolbarModule } from 'primeng/toolbar';
 import { AccordionModule } from 'primeng/accordion';
-import { IEmployeeHours, IHour } from '../../../../../../core/models/hour';
-import { ActivatedRoute } from '@angular/router';
-import { EventsService } from '../../../../events.service';
-import { EmployeeService } from '../../../../../employee/employee.service';
 import { AutoCompleteModule } from 'primeng/autocomplete';
-import { IEmployee } from '../../../../../../core/models/employee';
-import { BehaviorSubject, filter, Subject, switchMap, takeUntil } from 'rxjs';
-import { apiErrorMessage } from '../../../../../../core/http/api-error';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TextareaModule } from 'primeng/textarea';
-import { CommonModule } from '@angular/common';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { EmployeeHours } from './components/employee-hours/employee-hours';
+import { IEmployeeHours, IHour } from '@core/models/hour';
+import { IEmployee } from '@core/models/employee';
+import { apiErrorMessage } from '@core/http/api-error';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
 import { CopPipe } from '@shared/pipes/cop.pipe';
+import { refreshable } from '@shared/utils/refreshable';
+import { defaultTimeRange, endOfToday, startBeforeEndValidator } from '@shared/forms/time-range';
+import { HOUR_AMOUNT_FIELDS } from '@shared/table-settings/hours-table';
+import { EventsService } from '../../../../events.service';
+import { EmployeeHours } from './components/employee-hours/employee-hours';
 
+const HOUR_COUNT_FIELDS = HOUR_AMOUNT_FIELDS.filter((f) => f.startsWith('hrs'));
+
+/** Hours tab: one accordion panel per employee with their records, plus the new/edit and reject dialogs. */
 @Component({
     selector: 'app-labour',
-    imports: [ButtonModule, AutoCompleteModule, FormsModule, CommonModule, DatePickerModule, InputTextModule, DialogModule, ToolbarModule, AccordionModule, InputNumberModule, TextareaModule, ReactiveFormsModule, EmployeeHours, CopPipe],
-    templateUrl: './labour.html',
-    standalone: true
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, AutoCompleteModule, DatePickerModule, InputTextModule, DialogModule, AccordionModule, InputNumberModule, TextareaModule, EmployeeHours, CopPipe],
+    templateUrl: './labour.html'
 })
-export class Labour implements OnDestroy {
-    refresh$ = new BehaviorSubject<void>(undefined);
-
-    activeRoute = inject(ActivatedRoute);
-
-    destroy$ = new Subject<void>();
-
-    eventService = inject(EventsService);
-
+export class Labour {
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly fb = inject(FormBuilder);
     private readonly notify = inject(NotificationService);
-
-    employeeService = inject(EmployeeService);
-
     private readonly confirm = inject(ConfirmService);
+    readonly eventService = inject(EventsService);
 
-    detailTitle: string = '';
+    readonly eventId = input.required<string>();
+    readonly employees = input<IEmployee[]>([]);
 
-    eventId = input<string>();
+    readonly isCompleted = this.eventService.isEventCompleted$;
 
-    employees = input<IEmployee[]>([]);
+    private readonly refresh$ = new Subject<void>();
+    readonly employeesHours = refreshable(this.eventId, this.refresh$, (id) => this.eventService.getHoursByEventId(id), [] as IEmployeeHours[]);
+    readonly eventTotal = computed(() => this.employeesHours().reduce((acc, emp) => acc + this.employeeTotalAmount(emp), 0));
 
-    form!: FormGroup;
+    readonly today = endOfToday();
 
-    timeDialog: boolean = false;
+    readonly timeDialog = signal(false);
+    readonly detailTitle = signal('');
 
-    today: Date = (() => {
-        const d = new Date();
-        d.setHours(23, 59, 59, 999);
-        return d;
-    })();
-
-    rejectDialog: boolean = false;
-    rejectObservations: string = '';
+    readonly rejectDialog = signal(false);
+    rejectObservations = '';
     private rejectTarget: IHour | null = null;
 
-    eventId$ = toObservable(this.eventId);
-
-    employeesHours$ = this.refresh$.pipe(
-        switchMap(() =>
-            this.eventId$.pipe(
-                filter((id) => !!id),
-                switchMap((id) => this.eventService.getHoursByEventId(id!))
-            )
-        )
+    readonly form = this.fb.group(
+        {
+            _id: [''],
+            employee: [null as { name: string; cc: string } | null, Validators.required],
+            cc: [{ value: '', disabled: true }],
+            hourPrice: [{ value: 0, disabled: true }],
+            startTime: [defaultTimeRange().startTime, Validators.required],
+            endTime: [defaultTimeRange().endTime as Date | null, Validators.required],
+            employeeId: ['']
+        },
+        { validators: startBeforeEndValidator }
     );
 
-    employeesHours = toSignal(this.employeesHours$, { initialValue: [] as IEmployeeHours[] });
-
-    eventTotal = computed(() => {
-        return this.employeesHours().reduce((acc, emp) => acc + emp.horas.reduce((s, h) => s + (h.total || 0), 0), 0);
-    });
-
-    constructor(private fb: FormBuilder) {
-        this.setForm();
-    }
-
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
-    }
-
     employeeTotalHours(emp: IEmployeeHours): number {
-        return emp.horas.reduce((acc, h) => {
-            const ord = h.hrsOrd || 0;
-            const extDia = h.hrsExtDia || 0;
-            const noc = h.hrsNoc || 0;
-            const extNoc = h.hrsExtNoc || 0;
-            const domDia = h.hrsDomDia || 0;
-            const extDomDia = h.hrsExtDomDia || 0;
-            const domNoc = h.hrsDomNoc || 0;
-            const extDomNoc = h.hrsExtDomNoc || 0;
-            return acc + ord + extDia + noc + extNoc + domDia + extDomDia + domNoc + extDomNoc;
-        }, 0);
+        return emp.horas.reduce((acc, h) => acc + HOUR_COUNT_FIELDS.reduce((sum, field) => sum + (h[field] || 0), 0), 0);
     }
 
     employeeTotalAmount(emp: IEmployeeHours): number {
@@ -109,28 +80,63 @@ export class Labour implements OnDestroy {
     }
 
     openNewForEmployee(emp: IEmployeeHours) {
-        this.detailTitle = 'Nuevo Registro';
-        this.timeDialog = true;
-        this.resetForm();
-        this.form.patchValue({
-            employee: { name: emp.employee, cc: emp.cc },
-            cc: emp.cc,
-            employeeId: emp.employeeId,
-            hourPrice: this.findEmployeeHourPrice(emp.employeeId)
-        });
-        this.form.get('employee')!.disable({ emitEvent: false });
+        this.detailTitle.set('Nuevo Registro');
+        this.form.reset({ ...defaultTimeRange(), _id: '', employee: { name: emp.employee, cc: emp.cc }, cc: emp.cc, employeeId: emp.employeeId, hourPrice: this.findEmployeeHourPrice(emp.employeeId) });
+        this.timeDialog.set(true);
     }
 
     openEdit(item: IHour, emp: IEmployeeHours) {
-        this.detailTitle = 'Editar Registro';
-        this.timeDialog = true;
-        this.form.patchValue({
-            ...item,
+        this.detailTitle.set('Editar Registro');
+        this.form.reset({
+            _id: item._id,
             employee: { name: emp.employee, cc: emp.cc },
+            cc: emp.cc,
+            employeeId: item.employeeId,
+            hourPrice: item.hourPrice,
             startTime: new Date(item.startTime),
             endTime: item.endTime ? new Date(item.endTime) : null
         });
-        this.form.get('employee')!.disable({ emitEvent: false });
+        this.timeDialog.set(true);
+    }
+
+    closeDialog() {
+        this.timeDialog.set(false);
+    }
+
+    saveItem() {
+        if (this.form.invalid) {
+            this.form.markAllAsTouched();
+            return;
+        }
+
+        const raw = this.form.getRawValue();
+        const startTime = raw.startTime ?? new Date();
+        const date = new Date(startTime);
+        date.setHours(0, 0, 0, 0);
+
+        // The surcharge buckets are computed by the API on add/edit; the client only sends the shift.
+        const hour = {
+            _id: raw._id || undefined,
+            eventId: this.eventId(),
+            employeeId: raw.employeeId ?? '',
+            employee: raw.employee?.name ?? '',
+            cc: raw.cc ?? '',
+            hourPrice: raw.hourPrice ?? 0,
+            date,
+            startTime,
+            endTime: raw.endTime ?? undefined
+        } as IHour;
+
+        const request$ = hour._id ? this.eventService.editHour(hour) : this.eventService.addNewHour(hour);
+        request$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            next: () => {
+                this.notify.success(hour._id ? 'Hora actualizada correctamente' : 'Hora guardada correctamente');
+                this.timeDialog.set(false);
+                this.refresh$.next();
+                this.eventService.refreshTotals();
+            },
+            error: (error: unknown) => this.notify.error(apiErrorMessage(error, 'No se pudo guardar la hora'))
+        });
     }
 
     setHourApproval(item: IHour, approved: boolean) {
@@ -144,168 +150,49 @@ export class Labour implements OnDestroy {
     openRejectDialog(item: IHour) {
         this.rejectTarget = item;
         this.rejectObservations = '';
-        this.rejectDialog = true;
+        this.rejectDialog.set(true);
     }
 
     closeRejectDialog() {
-        this.rejectDialog = false;
+        this.rejectDialog.set(false);
         this.rejectTarget = null;
         this.rejectObservations = '';
     }
 
     confirmReject() {
         if (!this.rejectTarget) return;
-        const target = this.rejectTarget;
-        const observations = this.rejectObservations.trim();
-        this.callApproval(target, false, observations);
+        this.callApproval(this.rejectTarget, false, this.rejectObservations.trim());
+    }
+
+    deleteItem(item: IHour, emp: IEmployeeHours) {
+        this.confirm
+            .delete(`el registro de hora de ${emp.employee}`)
+            .pipe(
+                switchMap(() => this.eventService.deleteHour(item._id)),
+                takeUntilDestroyed(this.destroyRef)
+            )
+            .subscribe(() => {
+                this.notify.success('Registro eliminado correctamente');
+                this.refresh$.next();
+                this.eventService.refreshTotals();
+            });
     }
 
     private callApproval(item: IHour, approved: boolean, observations?: string) {
         this.eventService
             .setHourApproval(item._id, approved, observations)
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: () => {
                     this.notify.success(approved ? 'Hora aprobada correctamente' : 'Hora rechazada correctamente');
                     if (!approved) this.closeRejectDialog();
                     this.refresh$.next();
                 },
-                error: (error: unknown) => {
-                    this.notify.error(apiErrorMessage(error, 'No se pudo actualizar el estado'));
-                }
+                error: (error: unknown) => this.notify.error(apiErrorMessage(error, 'No se pudo actualizar el estado'))
             });
-    }
-
-    deleteItem(item: IHour, emp: IEmployeeHours) {
-        this.confirm.delete(`el registro de hora de ${emp.employee}`).subscribe(() => {
-            this.eventService
-                .deleteHour(item._id)
-                .pipe(takeUntil(this.destroy$))
-                .subscribe({
-                    next: () => {
-                        this.notify.success('Registro eliminado correctamente');
-
-                        this.refresh$.next();
-                    }
-                });
-        });
-    }
-
-    saveItem() {
-        const { _id } = this.form.getRawValue();
-
-        const raw = this.form.getRawValue();
-        const employeeName = typeof raw.employee === 'object' && raw.employee !== null ? raw.employee.name : raw.employee;
-
-        const startDate = raw.startTime ? new Date(raw.startTime) : new Date();
-        const dateOnly = new Date(startDate);
-        dateOnly.setHours(0, 0, 0, 0);
-
-        const item: IHour = {
-            ...raw,
-            employee: employeeName,
-            date: dateOnly,
-            eventId: this.eventId()
-        };
-
-        if (!_id) {
-            this.eventService
-                .addNewHour(item)
-                .pipe(takeUntil(this.destroy$))
-                .subscribe({
-                    next: () => {
-                        this.notify.success('Hora guardada correctamente');
-                        this.timeDialog = false;
-                        this.resetForm();
-                        this.refresh$.next();
-                    },
-                    error: (error: unknown) => {
-                        this.notify.error(apiErrorMessage(error, 'No se pudo guardar la hora'));
-                    }
-                });
-
-            return;
-        }
-
-        this.eventService
-            .editHour({ ...item, _id })
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: () => {
-                    this.notify.success('Hora actualizada correctamente');
-                    this.refresh$.next();
-                    this.timeDialog = false;
-                    this.resetForm();
-                }
-            });
-    }
-
-    closeDialog() {
-        this.timeDialog = false;
-        this.form.get('employee')!.enable({ emitEvent: false });
     }
 
     private findEmployeeHourPrice(employeeId: string): number {
-        const employee = this.employees().find((e: any) => e._id === employeeId);
-        return (employee as any)?.hourPrice ?? 0;
+        return this.employees().find((e) => e._id === employeeId)?.hourPrice ?? 0;
     }
-
-    private resetForm() {
-        const start = new Date();
-        start.setHours(6, 0, 0, 0);
-        const end = new Date();
-        end.setHours(7, 0, 0, 0);
-        this.form.reset({ startTime: start, endTime: end, eventId: this.eventId() });
-        this.form.get('employee')!.enable({ emitEvent: false });
-    }
-
-    private setForm() {
-        const start = new Date();
-        start.setHours(6, 0, 0, 0);
-        const end = new Date();
-        end.setHours(7, 0, 0, 0);
-
-        this.form = this.fb.group(
-            {
-                _id: [''],
-                employee: ['', Validators.required],
-                cc: [{ value: '', disabled: true }],
-                hourPrice: [{ value: '', disabled: true }],
-                startTime: [start, Validators.required],
-                endTime: [end, Validators.required],
-                employeeId: [''],
-                eventId: [this.eventId()],
-                hrsOrd: [0],
-                valHrsOrd: [0],
-                hrsExtDia: [0],
-                valExtDia: [0],
-                hrsNoc: [0],
-                valHrsNoc: [0],
-                hrsExtNoc: [0],
-                valExtNoc: [0],
-                hrsDomDia: [0],
-                valDomDia: [0],
-                hrsExtDomDia: [0],
-                valExtDomDia: [0],
-                hrsDomNoc: [0],
-                valDomNoc: [0],
-                hrsExtDomNoc: [0],
-                valExtDomNoc: [0],
-                total: [0]
-            },
-            { validators: this.startBeforeEndValidator }
-        );
-    }
-
-    private startBeforeEndValidator: ValidatorFn = (group: AbstractControl): ValidationErrors | null => {
-        const start = group.get('startTime')?.value;
-        const end = group.get('endTime')?.value;
-
-        if (!start || !end) return null;
-
-        const startTime = new Date(start).getTime();
-        const endTime = new Date(end).getTime();
-
-        return startTime > endTime ? { startAfterEnd: true } : null;
-    };
 }

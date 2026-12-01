@@ -1,124 +1,126 @@
 <div class="w-full flex justify-center mt-10 px-4">
     <div class="w-full max-w-4xl space-y-8">
-        @let billingEmployeeData = billingEmploye(); @let receipt = billingEmployeeData.paymentReceipt;
+        @if (billingEmploye(); as billingEmployeeData) {
+            @let receipt = billingEmployeeData.paymentReceipt;
 
-        <!-- CARD PRINCIPAL -->
-        <div class="card flex flex-col md:flex-row items-center md:items-start justify-between w-full gap-6 md:gap-12 p-6 bg-white rounded-xl shadow-md">
-            <img src="assets/images/festanab.png" class="w-40 md:w-60 object-contain order-1 md:order-2" alt="Festanab Logo" />
+            <!-- CARD PRINCIPAL -->
+            <div class="card flex flex-col md:flex-row items-center md:items-start justify-between w-full gap-6 md:gap-12 p-6 bg-white rounded-xl shadow-md">
+                <img src="assets/images/festanab.png" class="w-40 md:w-60 object-contain order-1 md:order-2" alt="Festanab Logo" />
 
-            <div class="flex-1 text-sm md:text-base order-2 md:order-1">
-                <h2 class="font-bold text-4xl mb-4">Comprobante de Pago</h2>
+                <div class="flex-1 text-sm md:text-base order-2 md:order-1">
+                    <h2 class="font-bold text-4xl mb-4">Comprobante de Pago</h2>
 
-                <div class="mb-3">
-                    <span class="font-bold text-xl mr-2">Nombre:</span>
-                    <span class="font-medium text-xl">{{ billingEmployeeData.employee }}</span>
-                </div>
+                    <div class="mb-3">
+                        <span class="font-bold text-xl mr-2">Nombre:</span>
+                        <span class="font-medium text-xl">{{ billingEmployeeData.employee }}</span>
+                    </div>
 
-                <div class="mb-3">
-                    <span class="font-bold mr-2 text-xl">Cédula</span>
-                    <span class="font-medium text-xl">{{ billingEmployeeData.cc }}</span>
-                </div>
+                    <div class="mb-3">
+                        <span class="font-bold mr-2 text-xl">Cédula</span>
+                        <span class="font-medium text-xl">{{ billingEmployeeData.cc }}</span>
+                    </div>
 
-                <div class="mb-3">
-                    <span class="font-bold mr-2 text-xl">Evento:</span>
-                    <span class="font-medium text-xl">{{ billingEmployeeData.owner }}</span>
-                </div>
+                    <div class="mb-3">
+                        <span class="font-bold mr-2 text-xl">Evento:</span>
+                        <span class="font-medium text-xl">{{ billingEmployeeData.owner }}</span>
+                    </div>
 
-                <div class="mb-3">
-                    <span class="font-bold mr-2 text-xl">Fecha del Evento:</span>
-                    <span class="font-medium mr-2 text-xl"> {{ billingEmployeeData.date | longDate }} </span>
-                    <span class="font-medium text-xl"> {{ billingEmployeeData.time | date: 'h:mm a' }} </span>
-                </div>
+                    <div class="mb-3">
+                        <span class="font-bold mr-2 text-xl">Fecha del Evento:</span>
+                        <span class="font-medium mr-2 text-xl"> {{ billingEmployeeData.date | longDate }} </span>
+                        <span class="font-medium text-xl"> {{ billingEmployeeData.time | date: 'h:mm a' }} </span>
+                    </div>
 
-                <div class="mb-3">
-                    <span class="font-bold mr-2 text-xl">Locación:</span>
-                    <span class="font-medium text-xl">{{ billingEmployeeData.location }}</span>
+                    <div class="mb-3">
+                        <span class="font-bold mr-2 text-xl">Locación:</span>
+                        <span class="font-medium text-xl">{{ billingEmployeeData.location }}</span>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        <!-- HORAS -->
-        <p-panel header="Horas Trabajadas" [toggleable]="true" class="text-2xl font-bold w-full">
-            <div class="text-base mt-4">
-                <app-table [settings]="tableSettingsHours" [title]="'Registro de Horas'" [data]="billingEmployeeData.hours" />
-            </div>
-        </p-panel>
-
-        <!-- SERVICIOS -->
-        @if (billingEmployeeData.services && billingEmployeeData.services.length > 0) {
-            <p-panel header="Servicios Prestados" [toggleable]="true" class="text-2xl font-bold w-full">
+            <!-- HORAS -->
+            <p-panel header="Horas Trabajadas" [toggleable]="true" class="text-2xl font-bold w-full">
                 <div class="text-base mt-4">
-                    <app-table [settings]="tableSettingsServices" [title]="'Registro de Servicios'" [data]="billingEmployeeData.services" />
+                    <app-table [settings]="tableSettingsHours" [title]="'Registro de Horas'" [data]="billingEmployeeData.hours" />
                 </div>
             </p-panel>
-        }
 
-        <!-- AUXILIO DE TRANSPORTE -->
-        @let auxDias = (billingEmployeeData.transportDays || 0) + (billingEmployeeData.legacyTransportDays || 0); @let auxLegacy = billingEmployeeData.legacyTransportDays || 0;
-        @if (auxDias > 0) {
-            <div class="card mt-8 p-6 bg-white rounded-xl shadow-md flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <h2 class="text-xl font-bold">Auxilio de Transporte</h2>
-                    <span class="text-sm text-surface-500">{{ auxDias }} {{ auxDias === 1 ? 'día trabajado' : 'días trabajados' }}</span>
-                    @if (auxLegacy > 0) {
-                        <span class="block text-sm text-surface-500">{{ auxLegacy }} {{ auxLegacy === 1 ? 'día ya incluido' : 'días ya incluidos' }} en el total de las horas</span>
-                    }
-                </div>
-                <label class="font-bold text-2xl"> {{ billingEmployeeData.transportAllowance | cop }} </label>
-            </div>
-        }
-
-        <!-- TOTAL -->
-        <div class="card mt-8 p-6 text-center bg-white rounded-xl shadow-md">
-            <h2 class="text-2xl mb-2">Total a Pagar</h2>
-            <label class="font-bold text-4xl"> {{ billingEmployeeData.grandTotal | cop }} </label>
-        </div>
-
-        <!-- COMPROBANTE DE TRANSFERENCIA -->
-        <div class="card bg-white rounded-xl shadow-md p-6">
-            <div class="flex items-center gap-2 mb-4">
-                <i class="pi pi-paperclip text-lg"></i>
-                <h2 class="text-xl font-bold">Comprobante de Transferencia</h2>
-            </div>
-
-            @if (receipt) {
-                @if (isImageReceipt(receipt)) {
-                    <p-image [src]="receipt.url" [alt]="receipt.fileName" width="320" [preview]="true" />
-                } @else {
-                    <div class="flex items-center gap-3 border border-gray-200 rounded-lg p-4">
-                        <i class="pi pi-file-pdf text-3xl text-red-700"></i>
-                        <span class="font-semibold break-all">{{ receipt.fileName }}</span>
+            <!-- SERVICIOS -->
+            @if (billingEmployeeData.services && billingEmployeeData.services.length > 0) {
+                <p-panel header="Servicios Prestados" [toggleable]="true" class="text-2xl font-bold w-full">
+                    <div class="text-base mt-4">
+                        <app-table [settings]="tableSettingsServices" [title]="'Registro de Servicios'" [data]="billingEmployeeData.services" />
                     </div>
-                }
+                </p-panel>
+            }
 
-                <div class="text-sm text-gray-600 mt-3">Cargado el {{ receipt.uploadedAt | date: "d 'de' MMMM 'de' y, h:mm a" : 'es' }}</div>
-
-                <div class="flex flex-wrap gap-3 mt-4">
-                    <a [href]="receipt.url" target="_blank" rel="noopener" class="inline-flex items-center gap-2 bg-black text-white no-underline rounded-lg px-4 py-3 text-sm font-semibold">
-                        <i class="pi pi-external-link"></i>
-                        Ver comprobante
-                    </a>
-                    <a [href]="downloadUrl(receipt)" class="inline-flex items-center gap-2 border border-gray-300 text-gray-900 no-underline rounded-lg px-4 py-3 text-sm font-semibold">
-                        <i class="pi pi-download"></i>
-                        Descargar
-                    </a>
-                </div>
-            } @else {
-                <div class="flex flex-col items-center gap-2 border border-dashed border-gray-300 rounded-lg p-6">
-                    <i class="pi pi-clock text-2xl text-gray-500"></i>
-                    <span class="text-gray-600 text-center">Comprobante de transferencia pendiente de cargue.</span>
+            <!-- AUXILIO DE TRANSPORTE -->
+            @let auxDias = (billingEmployeeData.transportDays || 0) + (billingEmployeeData.legacyTransportDays || 0); @let auxLegacy = billingEmployeeData.legacyTransportDays || 0;
+            @if (auxDias > 0) {
+                <div class="card mt-8 p-6 bg-white rounded-xl shadow-md flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-xl font-bold">Auxilio de Transporte</h2>
+                        <span class="text-sm text-surface-500">{{ auxDias }} {{ auxDias === 1 ? 'día trabajado' : 'días trabajados' }}</span>
+                        @if (auxLegacy > 0) {
+                            <span class="block text-sm text-surface-500">{{ auxLegacy }} {{ auxLegacy === 1 ? 'día ya incluido' : 'días ya incluidos' }} en el total de las horas</span>
+                        }
+                    </div>
+                    <label class="font-bold text-2xl"> {{ billingEmployeeData.transportAllowance | cop }} </label>
                 </div>
             }
-        </div>
 
-        <!-- FIRMA -->
-        <div class="card grid place-items-center bg-white rounded-xl shadow-md p-6">
-            <span class="text-xl font-bold">¡GRACIAS POR TU PARTICIPACIÓN EN EL EQUIPO!</span>
-            <div class="flex flex-col mt-10 items-center">
-                <p-image src="assets/images/firma.png" alt="Firma" width="150" />
-                <span class="text-md font-bold">Nicolas Alvarez</span>
-                <span class="text-sm">Director Creativo</span>
+            <!-- TOTAL -->
+            <div class="card mt-8 p-6 text-center bg-white rounded-xl shadow-md">
+                <h2 class="text-2xl mb-2">Total a Pagar</h2>
+                <label class="font-bold text-4xl"> {{ billingEmployeeData.grandTotal | cop }} </label>
             </div>
-        </div>
+
+            <!-- COMPROBANTE DE TRANSFERENCIA -->
+            <div class="card bg-white rounded-xl shadow-md p-6">
+                <div class="flex items-center gap-2 mb-4">
+                    <i class="pi pi-paperclip text-lg"></i>
+                    <h2 class="text-xl font-bold">Comprobante de Transferencia</h2>
+                </div>
+
+                @if (receipt) {
+                    @if (isImageReceipt(receipt)) {
+                        <p-image [src]="receipt.url" [alt]="receipt.fileName" width="320" [preview]="true" />
+                    } @else {
+                        <div class="flex items-center gap-3 border border-gray-200 rounded-lg p-4">
+                            <i class="pi pi-file-pdf text-3xl text-red-700"></i>
+                            <span class="font-semibold break-all">{{ receipt.fileName }}</span>
+                        </div>
+                    }
+
+                    <div class="text-sm text-gray-600 mt-3">Cargado el {{ receipt.uploadedAt | date: "d 'de' MMMM 'de' y, h:mm a" : 'es' }}</div>
+
+                    <div class="flex flex-wrap gap-3 mt-4">
+                        <a [href]="receipt.url" target="_blank" rel="noopener" class="inline-flex items-center gap-2 bg-black text-white no-underline rounded-lg px-4 py-3 text-sm font-semibold">
+                            <i class="pi pi-external-link"></i>
+                            Ver comprobante
+                        </a>
+                        <a [href]="downloadUrl(receipt)" class="inline-flex items-center gap-2 border border-gray-300 text-gray-900 no-underline rounded-lg px-4 py-3 text-sm font-semibold">
+                            <i class="pi pi-download"></i>
+                            Descargar
+                        </a>
+                    </div>
+                } @else {
+                    <div class="flex flex-col items-center gap-2 border border-dashed border-gray-300 rounded-lg p-6">
+                        <i class="pi pi-clock text-2xl text-gray-500"></i>
+                        <span class="text-gray-600 text-center">Comprobante de transferencia pendiente de cargue.</span>
+                    </div>
+                }
+            </div>
+
+            <!-- FIRMA -->
+            <div class="card grid place-items-center bg-white rounded-xl shadow-md p-6">
+                <span class="text-xl font-bold">¡GRACIAS POR TU PARTICIPACIÓN EN EL EQUIPO!</span>
+                <div class="flex flex-col mt-10 items-center">
+                    <p-image src="assets/images/firma.png" alt="Firma" width="150" />
+                    <span class="text-md font-bold">Nicolas Alvarez</span>
+                    <span class="text-sm">Director Creativo</span>
+                </div>
+            </div>
+        }
     </div>
 </div>

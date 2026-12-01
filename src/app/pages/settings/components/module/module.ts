@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -10,10 +10,10 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TableModule, Table as TablePrime } from 'primeng/table';
 import { ToolbarModule } from 'primeng/toolbar';
 import { IModule } from '../../../../core/models/module';
-import { BehaviorSubject, catchError, of, Subject, switchMap, takeUntil } from 'rxjs';
+import { BehaviorSubject, catchError, of, switchMap } from 'rxjs';
 import { SettingService } from '../../settings.service';
 import { TableSettings } from '../../../../core/models/table-setting';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { Table } from '../../../../shared/components/table/table';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
@@ -24,11 +24,11 @@ import { ConfirmService } from '@core/services/confirm';
     standalone: true,
     templateUrl: './module.html'
 })
-export class Module implements OnDestroy {
+export class Module {
+    private readonly destroyRef = inject(DestroyRef);
+
     private readonly confirm = inject(ConfirmService);
     refresh$ = new BehaviorSubject<void>(undefined);
-    destroy$ = new Subject<void>();
-
     settingService = inject(SettingService);
     private readonly notify = inject(NotificationService);
     form!: FormGroup;
@@ -57,7 +57,6 @@ export class Module implements OnDestroy {
     modules$ = this.refresh$.pipe(
         switchMap(() =>
             this.settingService.getAllModule().pipe(
-                takeUntil(this.destroy$),
                 catchError(() => {
                     this.notify.error('No se pudo cargar el listado de módulos.');
                     return of([]);
@@ -70,11 +69,6 @@ export class Module implements OnDestroy {
 
     constructor(private fb: FormBuilder) {
         this.setForm();
-    }
-
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
     }
 
     onGlobalFilter(table: TablePrime, event: Event) {
@@ -111,7 +105,7 @@ export class Module implements OnDestroy {
         this.confirm.delete('el módulo', module.module).subscribe(() => {
             this.settingService
                 .deleteModule(module._id!)
-                .pipe(takeUntil(this.destroy$))
+                .pipe(takeUntilDestroyed(this.destroyRef))
                 .subscribe(() => {
                     this.notify.success('Módulo eliminado correctamente');
                     this.refresh$.next();

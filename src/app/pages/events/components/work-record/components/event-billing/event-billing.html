@@ -122,7 +122,7 @@
     </ng-template>
 
     <ng-template #footer>
-        <p-button label="Cancelar" icon="pi pi-times" text (click)="receiptDialog = false" />
+        <p-button label="Cancelar" icon="pi pi-times" text (click)="receiptDialog.set(false)" />
         <p-button label="Guardar" icon="pi pi-check" [disabled]="!selectedFile()" (click)="saveReceipt()" />
     </ng-template>
 </p-dialog>

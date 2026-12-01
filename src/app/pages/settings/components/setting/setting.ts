@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
@@ -6,8 +6,8 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { SettingService } from '../../settings.service';
-import { BehaviorSubject, catchError, of, Subject, switchMap, takeUntil, tap } from 'rxjs';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { BehaviorSubject, catchError, of, switchMap, tap } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NotificationService } from '@core/services/notification';
 
 @Component({
@@ -16,9 +16,10 @@ import { NotificationService } from '@core/services/notification';
     standalone: true,
     templateUrl: './setting.html'
 })
-export class Setting implements OnDestroy {
+export class Setting {
+    private readonly destroyRef = inject(DestroyRef);
+
     refresh$ = new BehaviorSubject<void>(undefined);
-    destroy$ = new Subject<void>();
     private readonly notify = inject(NotificationService);
 
     settingService = inject(SettingService);
@@ -26,7 +27,6 @@ export class Setting implements OnDestroy {
     settings$ = this.refresh$.pipe(
         switchMap(() =>
             this.settingService.getSettings().pipe(
-                takeUntil(this.destroy$),
                 tap((settings) => this.form.patchValue(settings)),
                 catchError(() => {
                     this.notify.error('Error cargando porcentajes');
@@ -42,17 +42,12 @@ export class Setting implements OnDestroy {
         this.setForm();
     }
 
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
-    }
-
     saveSettings() {
         const data = this.form.getRawValue();
 
         this.settingService
             .updateSettings(data)
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: () => {
                     this.refresh$.next();

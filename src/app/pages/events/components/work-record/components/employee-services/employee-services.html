@@ -1,16 +1,16 @@
 <div class="card">
     <div class="font-semibold text-xl mb-4">Registro de Servicios</div>
-    @if (!eventService.isEventCompleted$()) {
+    @if (!isCompleted()) {
         <p-toolbar styleClass="mb-6">
             <ng-template #start>
-                <p-button label="Registrar Servicio" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="openNew(null)" />
+                <p-button label="Registrar Servicio" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="openDialog(null)" />
             </ng-template>
         </p-toolbar>
     }
-    <app-table [settings]="tableSettings" [title]="'Administrar Servicios'" [data]="employeeServices()" [hideActions]="eventService.isEventCompleted$()" />
+    <app-table [settings]="tableSettings" [title]="'Administrar Servicios'" [data]="employeeServices()" [hideActions]="isCompleted()" />
 </div>
 
-<p-dialog [(visible)]="timeDialog" [style]="{ width: '450px', height: '450px' }" [header]="detailTitle" [modal]="true">
+<p-dialog [(visible)]="timeDialog" [style]="{ width: '450px', height: '450px' }" [header]="detailTitle()" [modal]="true">
     <ng-template #content>
         <div class="flex flex-col gap-6">
             <form [formGroup]="form">
@@ -62,7 +62,7 @@
     </ng-template>
 
     <ng-template #footer>
-        <p-button label="Cancelar" icon="pi pi-times" text (click)="timeDialog = false" />
+        <p-button label="Cancelar" icon="pi pi-times" text (click)="closeDialog()" />
         <p-button label="Guardar" icon="pi pi-check" (click)="saveItem()" [disabled]="form.invalid" />
     </ng-template>
 </p-dialog>

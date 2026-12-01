@@ -1,11 +1,11 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { ChartModule } from 'primeng/chart';
 import { SelectModule } from 'primeng/select';
 import { SkeletonModule } from 'primeng/skeleton';
-import { Subject, takeUntil } from 'rxjs';
 import { DashboardCards, DashboardChart } from '../../core/models/dashboard';
 import { DashboardService } from './dashboard.service';
 import { CopPipe } from '@shared/pipes/cop.pipe';
@@ -16,11 +16,10 @@ import { CopPipe } from '@shared/pipes/cop.pipe';
     imports: [CommonModule, FormsModule, ButtonModule, ChartModule, SelectModule, SkeletonModule, CopPipe],
     templateUrl: './dashboard.html'
 })
-export class Dashboard implements OnInit, OnDestroy {
+export class Dashboard implements OnInit {
+    private readonly destroyRef = inject(DestroyRef);
+
     private dashboardService = inject(DashboardService);
-
-    private destroy$ = new Subject<void>();
-
     cards = signal<DashboardCards | null>(null);
 
     monthLabel = signal<string>('');
@@ -79,11 +78,6 @@ export class Dashboard implements OnInit, OnDestroy {
         this.loadDashboard();
     }
 
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
-    }
-
     loadDashboard(): void {
         this.loadCards();
         this.loadMonthlyEvents();
@@ -95,7 +89,7 @@ export class Dashboard implements OnInit, OnDestroy {
         this.loadingCards.set(true);
         this.dashboardService
             .getCards(this.selectedYear, this.selectedMonth)
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (response) => {
                     this.cards.set(response);
@@ -110,7 +104,7 @@ export class Dashboard implements OnInit, OnDestroy {
         this.loadingMonthlyEvents.set(true);
         this.dashboardService
             .getMonthlyEvents(this.selectedYear, this.selectedMonth)
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (response) => {
                     this.monthlyEventsData.set(this.toChartData(response));
@@ -124,7 +118,7 @@ export class Dashboard implements OnInit, OnDestroy {
         this.loadingMonthlyUtility.set(true);
         this.dashboardService
             .getMonthlyUtility(this.selectedYear, this.selectedMonth)
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (response) => {
                     this.monthlyUtilityData.set(this.toChartData(response));
@@ -138,7 +132,7 @@ export class Dashboard implements OnInit, OnDestroy {
         this.loadingMonthlyHours.set(true);
         this.dashboardService
             .getMonthlyHours(this.selectedYear, this.selectedMonth)
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (response) => {
                     const chart = response;

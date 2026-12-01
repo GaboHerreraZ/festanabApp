@@ -1,11 +1,11 @@
-import { Component, inject, OnDestroy, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { ToastModule } from 'primeng/toast';
-import { Subject, takeUntil } from 'rxjs';
 import { EventsService } from '../../events/events.service';
 import { NotificationService } from '@core/services/notification';
 import { CopPipe } from '@shared/pipes/cop.pipe';
@@ -22,8 +22,9 @@ interface ResultRow {
     imports: [CommonModule, ReactiveFormsModule, ButtonModule, DatePickerModule, InputNumberModule, ToastModule, CopPipe],
     templateUrl: './hours-calculator.html'
 })
-export class HoursCalculator implements OnDestroy {
-    private destroy$ = new Subject<void>();
+export class HoursCalculator {
+    private readonly destroyRef = inject(DestroyRef);
+
     private fb = inject(FormBuilder);
     private eventService = inject(EventsService);
     private readonly notify = inject(NotificationService);
@@ -44,11 +45,6 @@ export class HoursCalculator implements OnDestroy {
         hourPrice: [50000, [Validators.required, Validators.min(0)]]
     });
 
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
-    }
-
     calculate() {
         if (this.form.invalid) {
             this.form.markAllAsTouched();
@@ -66,7 +62,7 @@ export class HoursCalculator implements OnDestroy {
         this.loading.set(true);
         this.eventService
             .debugClassifyHours(payload)
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (res) => {
                     this.loading.set(false);

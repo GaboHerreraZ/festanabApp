@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -7,7 +8,6 @@ import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { ToolbarModule } from 'primeng/toolbar';
 import { InventoryService } from './inventory.service';
-import { Subject, takeUntil } from 'rxjs';
 import { Product } from '../../core/models/product';
 import { TextareaModule } from 'primeng/textarea';
 import { exportInventoryToExcel } from '../../shared/utils/export-inventory';
@@ -21,7 +21,9 @@ import { TableSettings } from '@core/models/table-setting';
     standalone: true,
     templateUrl: './inventory.html'
 })
-export class Inventory implements OnInit, OnDestroy {
+export class Inventory implements OnInit {
+    private readonly destroyRef = inject(DestroyRef);
+
     submitted: boolean = false;
 
     product!: Product;
@@ -41,20 +43,12 @@ export class Inventory implements OnInit, OnDestroy {
         ],
         actions: [{ id: 'edit', icon: 'pi pi-pencil', action: (product) => this.editProduct(product) }]
     };
-
-    destroy$ = new Subject<void>();
-
     inventoryService = inject(InventoryService);
 
     private readonly notify = inject(NotificationService);
 
     ngOnInit() {
         this.getAllInventory();
-    }
-
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
     }
 
     openNew() {
@@ -114,7 +108,7 @@ export class Inventory implements OnInit, OnDestroy {
     private getAllInventory() {
         this.inventoryService
             .getAllInventory()
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: (products) => {
                     this.products.set(products);

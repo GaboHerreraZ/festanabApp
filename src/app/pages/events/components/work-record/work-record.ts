@@ -1,64 +1,49 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy, signal, ViewChild } from '@angular/core';
-import { ActivatedRoute, RouterModule } from '@angular/router';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TabsModule } from 'primeng/tabs';
+import { ButtonModule } from 'primeng/button';
+import { IEmployee } from '@core/models/employee';
+import { NotificationService } from '@core/services/notification';
+import { EmployeeService } from '../../../employee/employee.service';
+import { EventsService } from '../../events.service';
 import { Labour } from './components/labour/labour';
 import { EmployeeServices } from './components/employee-services/employee-services';
 import { EventStaff } from './components/event-staff/event-staff';
-import { EmployeeService } from '../../../employee/employee.service';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { Subject, takeUntil } from 'rxjs';
-import { IEmployee } from '../../../../core/models/employee';
-import { ButtonModule } from 'primeng/button';
-import { EventsService } from '../../events.service';
 import { EventBilling } from './components/event-billing/event-billing';
-import { NotificationService } from '@core/services/notification';
 
+/** Work record tab of an event: staff, hours, services and the settlement. */
 @Component({
     selector: 'app-work-record',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
     templateUrl: './work-record.html',
-    imports: [TabsModule, RouterModule, CommonModule, Labour, EventBilling, EmployeeServices, EventStaff, ButtonModule]
+    imports: [TabsModule, CommonModule, Labour, EventBilling, EmployeeServices, EventStaff, ButtonModule]
 })
-export class WorkRecord implements OnDestroy {
-    tabs = [
-        { route: 'staff', label: 'Personal Asignado', icon: 'pi pi-users' },
-        { route: 'hours', label: 'Registro de Horas', icon: 'pi pi-calendar-clock' },
-        { route: 'employee-services', label: 'Registro de Servicios', icon: 'pi pi-receipt' },
-        { route: 'settlement', label: 'Liquidación', icon: 'pi pi-calculator' }
+export class WorkRecord {
+    private readonly destroyRef = inject(DestroyRef);
+    private readonly employeeService = inject(EmployeeService);
+    private readonly notify = inject(NotificationService);
+    readonly eventService = inject(EventsService);
+
+    readonly tabs = [
+        { id: 'staff', label: 'Personal Asignado', icon: 'pi pi-users' },
+        { id: 'hours', label: 'Registro de Horas', icon: 'pi pi-calendar-clock' },
+        { id: 'employee-services', label: 'Registro de Servicios', icon: 'pi pi-receipt' },
+        { id: 'settlement', label: 'Liquidación', icon: 'pi pi-calculator' }
     ];
 
-    destroy$ = new Subject<void>();
-
-    employeeService = inject(EmployeeService);
-
-    private readonly notify = inject(NotificationService);
-
-    eventService = inject(EventsService);
-
-    employees = toSignal(this.employeeService.getAllEmployee().pipe(takeUntil(this.destroy$)), { initialValue: [] as IEmployee[] });
-
-    @ViewChild(EventBilling) eventBillingRef!: EventBilling;
-
-    eventId = signal<string>('');
-
-    constructor(private activeRoute: ActivatedRoute) {
-        this.activeRoute.parent?.params.subscribe((params) => {
-            this.eventId.set(params['id'] || '');
-        });
-    }
-
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
-    }
+    readonly eventId = this.eventService.eventId$;
+    readonly isCompleted = this.eventService.isEventCompleted$;
+    readonly employees = toSignal(this.employeeService.getAllEmployee(), { initialValue: [] as IEmployee[] });
 
     settleEvent() {
         this.eventService
             .setEventBilling(this.eventId())
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe(() => {
                 this.notify.success('Evento liquidado correctamente y disponible en pestaña Liquidación.');
-                this.eventBillingRef.refresh$.next();
+                this.eventService.refreshSettlement();
             });
     }
 }

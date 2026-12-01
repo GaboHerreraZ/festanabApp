@@ -1,3 +1,5 @@
+import { Section } from './event-detail.model';
+
 export interface CustomerQuote {
     _id: string;
     eventId: string;
@@ -23,24 +25,4 @@ export interface Detail {
     eventId: string;
     section: Section[];
     __v: number;
-}
-
-export interface Section {
-    _id: string;
-    name: string;
-    description: string;
-    type: 'admin' | 'client' | string;
-    items: Item[];
-}
-
-export interface Item {
-    _id: string;
-    name: string;
-    description: string;
-    quantity: number;
-    rentalPrice: number;
-    costPrice: number;
-    done: boolean;
-    disabled: boolean;
-    owner: string;
 }

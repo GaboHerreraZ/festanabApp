@@ -45,21 +45,14 @@
                                 <span class="text-xs uppercase text-gray-500">Total a Pagar</span>
                                 <span class="font-semibold">{{ employeeTotalAmount(emp) | cop }}</span>
                             </div>
-                            @if (!eventService.isEventCompleted$()) {
+                            @if (!isCompleted()) {
                                 <p-button icon="pi pi-plus" label="Nuevo Registro" severity="secondary" size="small" (click)="openNewForEmployee(emp); $event.stopPropagation()" />
                             }
                         </div>
                     </div>
                 </p-accordion-header>
                 <p-accordion-content>
-                    <app-employee-hours
-                        [employeeData]="emp"
-                        [hideActions]="eventService.isEventCompleted$()"
-                        (edit)="openEdit($event, emp)"
-                        (delete)="deleteItem($event, emp)"
-                        (approve)="setHourApproval($event, true)"
-                        (reject)="setHourApproval($event, false)"
-                    />
+                    <app-employee-hours [employeeData]="emp" [hideActions]="isCompleted()" (edit)="openEdit($event, emp)" (delete)="deleteItem($event, emp)" (approve)="setHourApproval($event, true)" (reject)="setHourApproval($event, false)" />
                 </p-accordion-content>
             </p-accordion-panel>
         }
@@ -73,7 +66,7 @@
     }
 </div>
 
-<p-dialog [(visible)]="timeDialog" [style]="{ width: '450px', height: '450px' }" [header]="detailTitle" [modal]="true" (onHide)="closeDialog()">
+<p-dialog [(visible)]="timeDialog" [style]="{ width: '450px', height: '450px' }" [header]="detailTitle()" [modal]="true" (onHide)="closeDialog()">
     <ng-template #content>
         <div class="flex flex-col gap-6">
             <form [formGroup]="form">

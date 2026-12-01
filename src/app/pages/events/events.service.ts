@@ -6,7 +6,7 @@ import { Bill } from '../../core/models/bill';
 import { IEmployeeEvent, IEmployeeHours, IHour } from '../../core/models/hour';
 import { IEventTotal } from '../../core/models/event-total';
 import { CustomerQuote } from '../../core/models/customer-quote';
-import { from, Observable, switchMap } from 'rxjs';
+import { from, Observable, Subject, switchMap } from 'rxjs';
 import { IEmployeeService } from '../../core/models/employee-service';
 import { IEventEmployeeAssignment } from '../../core/models/event-employee';
 import { IEventBilling } from '../../core/models/event-billing';
@@ -18,11 +18,30 @@ import { EventStatus } from '../../core/models/event-status';
 export class EventsService {
     readonly PATH = 'event';
 
+    /** Id of the event open in `/pages/event-detail/:id`; set by `EventDetail`, read by its tabs. */
     public eventId$ = signal<string>('');
 
     public eventStatus$ = signal<EventStatus | ''>('');
 
     public isEventCompleted$ = signal<boolean>(false);
+
+    private readonly totalsRefresh = new Subject<void>();
+
+    private readonly settlementRefresh = new Subject<void>();
+
+    /** Emits when a tab changed something that moves the header totals (items, bills, hours). */
+    readonly totalsRefresh$ = this.totalsRefresh.asObservable();
+
+    /** Emits after "Liquidar Evento" so the settlement tab reloads. */
+    readonly settlementRefresh$ = this.settlementRefresh.asObservable();
+
+    refreshTotals(): void {
+        this.totalsRefresh.next();
+    }
+
+    refreshSettlement(): void {
+        this.settlementRefresh.next();
+    }
 
     apiService = inject(ApiService);
 

@@ -1,11 +1,11 @@
 <div class="mt-5 card">
     <div class="font-semibold text-xl mb-4">Cotizaciones</div>
-    @if (!eventService.isEventCompleted$()) {
+    @if (!isCompleted()) {
         <p-toolbar styleClass="mb-6">
             <ng-template #start>
                 <p-button label="Crear Cotización" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="newQuote()" />
             </ng-template>
         </p-toolbar>
     }
-    <app-table [settings]="tableSettings" [title]="'Administrar Cotizaciones'" [data]="quotes()" [hideActions]="eventService.isEventCompleted$()" />
+    <app-table [settings]="tableSettings" [title]="'Administrar Cotizaciones'" [data]="quotes()" [hideActions]="isCompleted()" />
 </div>

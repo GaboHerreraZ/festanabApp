@@ -1,163 +1,89 @@
+import { ChangeDetectionStrategy, Component, DestroyRef, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Component, effect, inject, OnDestroy, OnInit, signal } from '@angular/core';
-import { ButtonModule } from 'primeng/button';
 import { Clipboard } from '@angular/cdk/clipboard';
-import { ActivatedRoute } from '@angular/router';
-import { PublicLinkService } from '@core/services/public-link';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, switchMap } from 'rxjs';
+import { ButtonModule } from 'primeng/button';
 import { ToolbarModule } from 'primeng/toolbar';
-
-import { Table } from '../../../../shared/components/table/table';
-import { TableSettings } from '../../../../core/models/table-setting';
-import { CustomerQuote as CustomerQuoteModel } from '../../../../core/models/customer-quote';
-import { EventsService } from '../../events.service';
-import { Subject, takeUntil } from 'rxjs';
-import { apiErrorMessage } from '../../../../core/http/api-error';
+import { Table } from '@shared/components/table/table';
+import { TableSettings } from '@core/models/table-setting';
+import { CustomerQuote as CustomerQuoteModel } from '@core/models/customer-quote';
+import { apiErrorMessage } from '@core/http/api-error';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
+import { PublicLinkService } from '@core/services/public-link';
+import { refreshable } from '@shared/utils/refreshable';
+import { EventsService } from '../../events.service';
 
+/** History of the quotes sent to the customer, with their public links. */
 @Component({
     selector: 'app-customer-quote',
-    templateUrl: './customer-quote.html',
     standalone: true,
-    imports: [ButtonModule, CommonModule, Table, ToolbarModule]
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [ButtonModule, CommonModule, Table, ToolbarModule],
+    templateUrl: './customer-quote.html'
 })
-export class CustomerQuote implements OnInit, OnDestroy {
-    tableSettings: TableSettings<CustomerQuoteModel> = {
-        columns: [
-            {
-                format: 'date',
-                field: 'createdAt',
-                title: 'Fecha Creación',
-                width: '16rem'
-            },
-            {
-                format: 'cop',
-                field: 'totalRentalPrice',
-                title: 'Costo Total',
-                width: '12rem'
-            },
-            {
-                format: 'cop',
-                field: 'totalHourCost',
-                title: 'Total Mano de Obra',
-                width: '14rem'
-            },
-            {
-                format: 'cop',
-                field: 'totalBillValue',
-                title: 'Total Gastos',
-                width: '14rem'
-            },
-            {
-                format: 'cop',
-                field: 'utility',
-                title: 'Utilidad',
-                width: '14rem'
-            }
-        ],
-        actions: [
-            {
-                id: 'edit',
-                icon: 'pi pi-eye',
-                action: (row) => this.viewQuote(row)
-            },
-            {
-                id: 'copy',
-                icon: 'pi pi-copy',
-                action: (row) => this.copyUrlQuote(row)
-            },
-            {
-                id: 'delete',
-                icon: 'pi pi-trash',
-                action: (row) => this.deleteQuote(row)
-            }
-        ]
-    };
-
-    activeRoute = inject(ActivatedRoute);
-    eventService = inject(EventsService);
+export class CustomerQuote {
+    private readonly destroyRef = inject(DestroyRef);
     private readonly notify = inject(NotificationService);
     private readonly confirm = inject(ConfirmService);
-
-    destroy$ = new Subject<void>();
-
-    eventId = signal<string>('');
-    quotes = signal<CustomerQuoteModel[]>([]);
-
     private readonly clipboard = inject(Clipboard);
     private readonly publicLink = inject(PublicLinkService);
+    readonly eventService = inject(EventsService);
 
-    constructor() {
-        effect(() => {
-            const id = this.eventId();
-            if (id) {
-                this.getAllCustomerQuotes(id);
-            }
-        });
-    }
+    readonly eventId = this.eventService.eventId$;
+    readonly isCompleted = this.eventService.isEventCompleted$;
 
-    ngOnInit(): void {
-        this.getEventId();
-    }
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
-    }
+    private readonly refresh$ = new Subject<void>();
+    readonly quotes = refreshable(this.eventId, this.refresh$, (id) => this.eventService.getAllCustomerQuotes(id), [] as CustomerQuoteModel[]);
+
+    readonly tableSettings: TableSettings<CustomerQuoteModel> = {
+        columns: [
+            { field: 'createdAt', title: 'Fecha Creación', width: '16rem', format: 'date' },
+            { field: 'totalRentalPrice', title: 'Costo Total', width: '12rem', format: 'cop' },
+            { field: 'totalHourCost', title: 'Total Mano de Obra', width: '14rem', format: 'cop' },
+            { field: 'totalBillValue', title: 'Total Gastos', width: '14rem', format: 'cop' },
+            { field: 'utility', title: 'Utilidad', width: '14rem', format: 'cop' }
+        ],
+        actions: [
+            { id: 'view', icon: 'pi pi-eye', tooltip: 'Ver', action: (row) => this.viewQuote(row) },
+            { id: 'copy', icon: 'pi pi-copy', tooltip: 'Copiar link', action: (row) => this.copyUrlQuote(row) },
+            { id: 'delete', icon: 'pi pi-trash', tooltip: 'Eliminar', action: (row) => this.deleteQuote(row) }
+        ]
+    };
 
     newQuote() {
         this.eventService
             .newCustomerQuote(this.eventId())
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
-                next: (quote) => {
-                    this.quotes.update((quotes) => [quote, ...quotes]);
+                next: () => {
+                    this.refresh$.next();
                     this.notify.success('Cotización creada');
                 },
                 error: (err: unknown) => this.notify.error(apiErrorMessage(err, 'No se pudo crear la cotización'))
             });
     }
 
-    private getEventId() {
-        this.activeRoute.parent?.params.subscribe((params) => {
-            this.eventId.set(params['id'] || '');
-        });
-    }
-
-    private copyUrlQuote(quote: any) {
+    private copyUrlQuote(quote: CustomerQuoteModel) {
         this.clipboard.copy(this.publicLink.customerQuotation(quote._id));
         this.notify.success('URL copiada al portapapeles');
     }
 
-    private viewQuote(quote: any) {
+    private viewQuote(quote: CustomerQuoteModel) {
         this.publicLink.openInNewTab(this.publicLink.customerQuotation(quote._id));
     }
 
-    private getAllCustomerQuotes(eventId: string) {
-        this.eventService
-            .getAllCustomerQuotes(eventId)
-            .pipe(takeUntil(this.destroy$))
-            .subscribe({
-                next: (quotes) => {
-                    this.quotes.set(quotes);
-                },
-                error: (err: unknown) => this.notify.error(apiErrorMessage(err, 'No se pudieron cargar las cotizaciones'))
+    private deleteQuote(quote: CustomerQuoteModel) {
+        this.confirm
+            .delete('la cotización')
+            .pipe(
+                switchMap(() => this.eventService.deleteCustomerQuote(quote._id)),
+                takeUntilDestroyed(this.destroyRef)
+            )
+            .subscribe(() => {
+                this.refresh$.next();
+                this.notify.success('Cotización eliminada correctamente');
             });
-    }
-
-    private deleteQuote(item: CustomerQuoteModel) {
-        this.confirm.delete('la cotización').subscribe(() => {
-            this.eventService
-                .deleteCustomerQuote(item._id)
-                .pipe(takeUntil(this.destroy$))
-                .subscribe({
-                    next: (quoteDelete) => {
-                        this.quotes.update((quotes: CustomerQuoteModel[]) => {
-                            return quotes.filter((quote) => quote._id !== quoteDelete._id);
-                        });
-
-                        this.notify.success('Cotización eliminada correctamente');
-                    }
-                });
-        });
     }
 }

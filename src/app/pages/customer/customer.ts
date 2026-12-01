@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy } from '@angular/core';
+import { Component, DestroyRef, inject } from '@angular/core';
 import { Table } from '../../shared/components/table/table';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { CommonModule } from '@angular/common';
@@ -8,9 +8,9 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TableSettings } from '../../core/models/table-setting';
 import { ICustomer } from '../../core/models/customer';
 import { CustomerService } from './customer.service';
-import { BehaviorSubject, catchError, of, Subject, switchMap, takeUntil } from 'rxjs';
+import { BehaviorSubject, catchError, of, switchMap } from 'rxjs';
 import { DialogModule } from 'primeng/dialog';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
 
@@ -20,16 +20,16 @@ import { ConfirmService } from '@core/services/confirm';
     standalone: true,
     imports: [Table, FormsModule, CommonModule, ButtonModule, ToolbarModule, InputTextModule, DialogModule, ReactiveFormsModule]
 })
-export class Customer implements OnDestroy {
+export class Customer {
+    private readonly destroyRef = inject(DestroyRef);
+
     private readonly confirm = inject(ConfirmService);
     customerService = inject(CustomerService);
-    destroy$ = new Subject<void>();
     refresh$ = new BehaviorSubject<void>(undefined);
     form!: FormGroup;
     customerList$ = this.refresh$.pipe(
         switchMap(() =>
             this.customerService.getAllCustomers().pipe(
-                takeUntil(this.destroy$),
                 catchError(() => {
                     this.notify.error('No se pudo cargar el listado de clientes.');
                     return of([]);
@@ -73,11 +73,6 @@ export class Customer implements OnDestroy {
         this.setForm();
     }
 
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
-    }
-
     openNew(customer: ICustomer | null = null) {
         if (customer) {
             const { name, nit, _id } = customer;
@@ -102,7 +97,7 @@ export class Customer implements OnDestroy {
 
         this.customerService
             .addEditCustomer(customer)
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: () => {
                     this.notify.success('Cliente guardado correctamente.');
@@ -121,7 +116,7 @@ export class Customer implements OnDestroy {
         this.confirm.delete('el cliente', customer.name).subscribe(() => {
             this.customerService
                 .deleteCustomer(customer._id!)
-                .pipe(takeUntil(this.destroy$))
+                .pipe(takeUntilDestroyed(this.destroyRef))
                 .subscribe(() => {
                     this.notify.success('Cliente eliminado correctamente');
                     this.refresh$.next();

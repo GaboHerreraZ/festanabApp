@@ -1,0 +1,71 @@
+<p-dialog [visible]="visible()" (visibleChange)="visible.set($event)" [style]="{ width: '450px' }" header="Detalle del Item" [modal]="true">
+    <ng-template #content>
+        <form [formGroup]="form" class="flex flex-col gap-6">
+            <div class="w-full">
+                <label for="name" class="block font-bold mb-3">Nombre</label>
+                <p-autocomplete inputId="name" formControlName="name" [suggestions]="suggestions()" [dropdown]="true" optionLabel="name" (completeMethod)="search($event)" (onSelect)="onSelectProduct($event)" fluid />
+                @if (form.controls.name.touched && form.controls.name.hasError('required')) {
+                    <small class="text-red-500">Nombre es requerido.</small>
+                }
+            </div>
+
+            @if (!isAdmin()) {
+                <div>
+                    <label for="quantity" class="block font-bold mb-3">Cantidad</label>
+                    <p-inputnumber inputId="quantity" formControlName="quantity" [min]="1" [minFractionDigits]="0" (onInput)="onQuantityChange($event.value)" fluid />
+                    @if (form.controls.quantity.touched && form.controls.quantity.invalid) {
+                        <small class="text-red-500">Cantidad debe ser al menos 1.</small>
+                    }
+                </div>
+            }
+
+            <div>
+                <label for="rentalPrice" class="block font-bold mb-3">{{ isAdmin() ? 'Valor' : 'Valor Alquiler' }}</label>
+                <p-inputnumber inputId="rentalPrice" formControlName="rentalPrice" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                @if (form.controls.rentalPrice.touched && form.controls.rentalPrice.invalid) {
+                    <small class="text-red-500">Valor Alquiler es requerido.</small>
+                }
+            </div>
+
+            @if (!isAdmin()) {
+                <div>
+                    <label for="costPrice" class="block font-bold mb-3">Valor Costo</label>
+                    <p-inputnumber inputId="costPrice" formControlName="costPrice" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+                </div>
+
+                <div class="flex flex-col md:flex-row gap-10">
+                    <div>
+                        <label class="block font-bold">Propietario</label>
+                        <div class="flex flex-wrap gap-4 mt-4">
+                            <div class="flex items-center">
+                                <p-radiobutton formControlName="owner" value="Propio" inputId="propio" />
+                                <label for="propio" class="ml-2">Propio</label>
+                            </div>
+                            <div class="flex items-center">
+                                <p-radiobutton formControlName="owner" value="Tercero" inputId="tercero" />
+                                <label for="tercero" class="ml-2">Tercero</label>
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-bold">Estado</label>
+                        <div class="flex items-center mt-4">
+                            <p-checkbox inputId="done" formControlName="done" [binary]="true" />
+                            <label for="done" class="ml-2">{{ form.controls.done.value ? 'Completado' : 'Pendiente' }}</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label for="description" class="block font-bold mb-3">Descripción</label>
+                    <textarea id="description" rows="5" class="w-full" pTextarea formControlName="description"></textarea>
+                </div>
+            }
+        </form>
+    </ng-template>
+
+    <ng-template #footer>
+        <p-button label="Cancelar" icon="pi pi-times" text (click)="cancel()" />
+        <p-button label="Guardar" icon="pi pi-check" (click)="submit()" />
+    </ng-template>
+</p-dialog>

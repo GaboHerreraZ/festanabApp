@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
@@ -10,9 +10,9 @@ import { InputTextModule } from 'primeng/inputtext';
 import { Table as TableModel, TableModule } from 'primeng/table';
 import { ToolbarModule } from 'primeng/toolbar';
 import { IEmployee } from '../../core/models/employee';
-import { BehaviorSubject, catchError, of, Subject, switchMap, takeUntil } from 'rxjs';
+import { BehaviorSubject, catchError, of, switchMap } from 'rxjs';
 import { EmployeeService } from './employee.service';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TableSettings } from '../../core/models/table-setting';
 import { Table } from '../../shared/components/table/table';
 import { NotificationService } from '@core/services/notification';
@@ -24,7 +24,9 @@ import { ConfirmService } from '@core/services/confirm';
     standalone: true,
     templateUrl: './employee.html'
 })
-export class Employee implements OnInit, OnDestroy {
+export class Employee implements OnInit {
+    private readonly destroyRef = inject(DestroyRef);
+
     form!: FormGroup;
     refresh$ = new BehaviorSubject<void>(undefined);
     employeeDialog: boolean = false;
@@ -33,13 +35,9 @@ export class Employee implements OnInit, OnDestroy {
     private readonly confirm = inject(ConfirmService);
 
     private readonly notify = inject(NotificationService);
-
-    destroy$ = new Subject<void>();
-
     employeesList$ = this.refresh$.pipe(
         switchMap(() =>
             this.employeeService.getAllEmployee().pipe(
-                takeUntil(this.destroy$),
                 catchError(() => {
                     this.notify.error('No se pudo cargar el listado de empleados.');
                     return of([]);
@@ -89,11 +87,6 @@ export class Employee implements OnInit, OnDestroy {
         this.loadData();
     }
 
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
-    }
-
     onGlobalFilter(table: TableModel, event: Event) {
         table.filterGlobal((event.target as HTMLInputElement).value, 'contains');
     }
@@ -110,7 +103,7 @@ export class Employee implements OnInit, OnDestroy {
 
         this.employeeService
             .addEditEmployee(employee)
-            .pipe(takeUntil(this.destroy$))
+            .pipe(takeUntilDestroyed(this.destroyRef))
             .subscribe({
                 next: () => {
                     this.notify.success('Empleado guardado correctamente.');
@@ -144,7 +137,7 @@ export class Employee implements OnInit, OnDestroy {
         this.confirm.delete('el empleado', employee.name).subscribe(() => {
             this.employeeService
                 .deleteEmployee(employee._id!)
-                .pipe(takeUntil(this.destroy$))
+                .pipe(takeUntilDestroyed(this.destroyRef))
                 .subscribe(() => {
                     this.notify.success('Empleado eliminado correctamente');
                     this.refresh$.next();

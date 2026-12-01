@@ -1,5 +1,6 @@
-import { Component, computed, DestroyRef, effect, inject, OnInit, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { filter, map, merge, switchMap } from 'rxjs';
 import { ActivatedRoute, RouterModule, Router } from '@angular/router';
 import { TabsModule } from 'primeng/tabs';
 import { EventsService } from '../../events.service';
@@ -76,10 +77,20 @@ export class EventDetail implements OnInit {
     };
 
     constructor() {
-        effect(() => {
-            const id = this.eventService.eventId$();
-            if (id) this.loadTotals(id);
-        });
+        // Totals reload when the event changes and whenever a tab asks for it (items, bills, hours).
+        const eventId$ = toObservable(this.eventService.eventId$).pipe(filter((id) => !!id));
+        merge(
+            eventId$,
+            this.eventService.totalsRefresh$.pipe(
+                map(() => this.eventService.eventId$()),
+                filter((id) => !!id)
+            )
+        )
+            .pipe(
+                switchMap((id) => this.eventService.getTotalsByEventId(id)),
+                takeUntilDestroyed()
+            )
+            .subscribe((totals) => this.applyTotals(totals));
     }
 
     ngOnInit(): void {
@@ -90,26 +101,32 @@ export class EventDetail implements OnInit {
 
     deleteEvent() {
         this.confirm.confirm('Se eliminarán todos los datos relacionados al evento, horas, gastos y cotizaciones ¿Está seguro de eliminar el evento: ' + this.totalEvent().description + '?').subscribe(() => {
-            this.eventService.deleteEventById(this.eventService.eventId$()).subscribe(() => {
-                this.notify.success('Evento eliminado correctamente');
-                this.router.navigate(['/pages/events']);
-            });
+            this.eventService
+                .deleteEventById(this.eventService.eventId$())
+                .pipe(takeUntilDestroyed(this.destroyRef))
+                .subscribe(() => {
+                    this.notify.success('Evento eliminado correctamente');
+                    this.router.navigate(['/pages/events']);
+                });
         });
     }
 
     exportEvent() {
-        this.eventService.getEventById(this.eventService.eventId$()).subscribe((event) => {
-            const totals = this.totalEvent();
-            const exportData = {
-                description: totals.description,
-                date: totals.date,
-                time: totals.time,
-                owner: totals.owner,
-                sections: event.section.filter((s) => s.type === 'client')
-            };
+        this.eventService
+            .getEventById(this.eventService.eventId$())
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((event) => {
+                const totals = this.totalEvent();
+                const exportData = {
+                    description: totals.description,
+                    date: totals.date,
+                    time: totals.time,
+                    owner: totals.owner,
+                    sections: event.section.filter((s) => s.type === 'client')
+                };
 
-            exportToExcel(exportData as any);
-        });
+                exportToExcel(exportData as any);
+            });
     }
 
     toggle(visible: boolean, total: ToggleableTotal) {
@@ -118,23 +135,21 @@ export class EventDetail implements OnInit {
 
     updateStatus(change: SelectChangeEvent) {
         const status: EventStatus = change.value;
-        this.eventService.updateEventStatusById(this.eventService.eventId$(), status).subscribe(() => {
-            this.totalEvent.update((t) => ({ ...t, status }));
-            this.eventService.eventStatus$.set(status);
-            this.eventService.isEventCompleted$.set(status === 'completed');
-            this.notify.success('Estado del evento actualizado correctamente');
-        });
-    }
-
-    private loadTotals(id: string) {
         this.eventService
-            .getTotalsByEventId(id)
+            .updateEventStatusById(this.eventService.eventId$(), status)
             .pipe(takeUntilDestroyed(this.destroyRef))
-            .subscribe((totals) => {
-                const status: EventStatus = isEventStatus(totals.status) ? totals.status : 'inQuote';
-                this.totalEvent.set({ ...totals, status });
+            .subscribe(() => {
+                this.totalEvent.update((t) => ({ ...t, status }));
                 this.eventService.eventStatus$.set(status);
                 this.eventService.isEventCompleted$.set(status === 'completed');
+                this.notify.success('Estado del evento actualizado correctamente');
             });
+    }
+
+    private applyTotals(totals: IEventTotal) {
+        const status: EventStatus = isEventStatus(totals.status) ? totals.status : 'inQuote';
+        this.totalEvent.set({ ...totals, status });
+        this.eventService.eventStatus$.set(status);
+        this.eventService.isEventCompleted$.set(status === 'completed');
     }
 }

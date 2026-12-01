@@ -68,9 +68,9 @@ export class HoursCalculator implements OnDestroy {
             .debugClassifyHours(payload)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
-                next: (res: any) => {
+                next: (res) => {
                     this.loading.set(false);
-                    this.applyResult(res?.data);
+                    this.applyResult(res);
                 },
                 error: () => {
                     this.loading.set(false);

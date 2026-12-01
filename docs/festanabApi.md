@@ -33,7 +33,9 @@ Backend checks: no tests, no linter. `npm run build` (strict + `noImplicitAny` +
 
 ## The wire contract
 
-- **Every success response is `{ data: ... }`.** That is why this app reads `data.data`.
+- **Every success response is `{ data: ... }`.** The client strips the envelope in `ApiService`
+  (`core/services/api.ts`), so components receive the payload directly. One exception: `DELETE
+  payment-receipt` answers 204 with no body, which `ApiService` maps to `undefined`.
 - **Most GETs return 201.** 47 handlers use `res.status(201)` vs 19 using 200 — including
   plain reads like `get-events`. Harmless for the client, but don't "fix" it without
   checking every caller.
@@ -41,9 +43,9 @@ Backend checks: no tests, no linter. `npm run build` (strict + `noImplicitAny` +
   `src/middleware/errorHandler.ts` — but `verifyToken` short-circuits with its *own* shapes:
   `{ error: "Token no proporcionado o formato incorrecto" }` or `{ message: "Invalid token" }`.
   So a 401 does not look like any other error.
-- **Those errors arrive at components as `next`, not `error`,** because `AuthInterceptor`
-  returns `of(error)`. Combined with the above, a failed call hands your subscriber an
-  `HttpErrorResponse` whose `.error` is one of three different shapes.
+- **Those errors reach components on the `error` channel** as an `HttpErrorResponse` whose
+  `.error` is one of the three shapes above. `apiErrorMessage()` in `core/http/api-error.ts`
+  normalises them to a string for toasts; use it instead of reading `error.error.error.message`.
 - Validation failures return 400 inline from the controller; hour overlap returns **409**.
   `zod` is installed but unused — validation is hand-written.
 - **The only non-trivial request body is the payment-receipt POST**, and it is base64 JSON

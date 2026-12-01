@@ -122,13 +122,13 @@ export class EventDetail implements OnInit {
     }
 
     exportEvent() {
-        this.eventService.getEventById(this.eventService.eventId$()).subscribe((event: any) => {
+        this.eventService.getEventById(this.eventService.eventId$()).subscribe((event) => {
             const exportData = {
                 description: this.totalEvent.description,
                 date: this.totalEvent.date,
                 time: this.totalEvent.time,
                 owner: this.totalEvent.owner,
-                sections: event.data.section.filter((s: any) => s.type === 'client')
+                sections: event.section.filter((s) => s.type === 'client')
             };
 
             exportToExcel(exportData as any);
@@ -161,8 +161,8 @@ export class EventDetail implements OnInit {
             return;
         }
 
-        return this.eventService.getTotalsByEventId(id).subscribe((totals: any) => {
-            this.totalEvent = totals.data;
+        return this.eventService.getTotalsByEventId(id).subscribe((totals) => {
+            this.totalEvent = totals;
             this.totalEvent.status = this.totalEvent.status || 'inQuote';
             this.eventService.eventStatus$.set(this.totalEvent.status);
             this.eventService.isEventCompleted$.set(this.totalEvent.status === 'completed');

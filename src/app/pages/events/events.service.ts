@@ -1,12 +1,15 @@
 import { inject, Injectable, signal } from '@angular/core';
 import { ApiService } from '../../core/services/api';
 import { Event } from '../../core/models/event';
-import { Item } from '../../core/models/event-detail.model';
+import { EventDetail, Item, Section } from '../../core/models/event-detail.model';
 import { Bill } from '../../core/models/bill';
-import { IHour } from '../../core/models/hour';
+import { IEmployeeEvent, IEmployeeHours, IHour } from '../../core/models/hour';
+import { IEventTotal } from '../../core/models/event-total';
 import { CustomerQuote } from '../../core/models/customer-quote';
 import { from, Observable, switchMap } from 'rxjs';
 import { IEmployeeService } from '../../core/models/employee-service';
+import { IEventEmployeeAssignment } from '../../core/models/event-employee';
+import { IEventBilling } from '../../core/models/event-billing';
 
 @Injectable({
     providedIn: 'root'
@@ -26,7 +29,7 @@ export class EventsService {
         const params: Record<string, string> = {};
         if (filters.status) params['status'] = filters.status;
         if (filters.search?.trim()) params['search'] = filters.search.trim();
-        return this.apiService.get<Event[]>(`${this.PATH}/get-events`, params);
+        return this.apiService.get<Event[]>(`${this.PATH}/get-events`, { params });
     }
 
     getEvent(id: string) {
@@ -48,7 +51,7 @@ export class EventsService {
     }
 
     getEventById(eventId: string) {
-        return this.apiService.get(`${this.PATH}/event-detail/${eventId}`);
+        return this.apiService.get<EventDetail>(`${this.PATH}/event-detail/${eventId}`);
     }
 
     updateEventStatusById(eventId: string, status: string) {
@@ -56,31 +59,31 @@ export class EventsService {
     }
 
     saveSection(eventId: string, section: string) {
-        return this.apiService.post(`${this.PATH}/event-detail/${eventId}/section`, { name: section });
+        return this.apiService.post<Section>(`${this.PATH}/event-detail/${eventId}/section`, { name: section });
     }
 
     saveItemSection(eventId: string, sectionId: string, item: Item) {
-        return this.apiService.post(`${this.PATH}/event-detail/${eventId}/section/${sectionId}/item`, { ...item });
+        return this.apiService.post<Item>(`${this.PATH}/event-detail/${eventId}/section/${sectionId}/item`, { ...item });
     }
 
     deleteItem(eventId: string, sectionId: string, itemId: string) {
-        return this.apiService.delete(`${this.PATH}/event-detail/${eventId}/section/${sectionId}/item/${itemId}`);
+        return this.apiService.delete<string>(`${this.PATH}/event-detail/${eventId}/section/${sectionId}/item/${itemId}`);
     }
 
     getBills(eventId: string) {
-        return this.apiService.get(`${this.PATH}/get-bills/${eventId}`);
+        return this.apiService.get<Bill[]>(`${this.PATH}/get-bills/${eventId}`);
     }
 
     addEditBill(bill: Bill) {
-        return this.apiService.post(`${this.PATH}/add-edit-bill`, bill);
+        return this.apiService.post<Bill>(`${this.PATH}/add-edit-bill`, bill);
     }
 
     deleteBill(billId: string) {
-        return this.apiService.delete(`${this.PATH}/delete-bill/${billId}`);
+        return this.apiService.delete<Bill>(`${this.PATH}/delete-bill/${billId}`);
     }
 
     getHoursByEventId(eventId: string) {
-        return this.apiService.get(`${this.PATH}/get-hours-by-event-id/${eventId}`);
+        return this.apiService.get<IEmployeeHours[]>(`${this.PATH}/get-hours-by-event-id/${eventId}`);
     }
 
     addNewHour(hour: IHour) {
@@ -92,7 +95,7 @@ export class EventsService {
     }
 
     getTotalsByEventId(eventId: string) {
-        return this.apiService.get(`${this.PATH}/get-totals-by-event/${eventId}`);
+        return this.apiService.get<IEventTotal>(`${this.PATH}/get-totals-by-event/${eventId}`);
     }
 
     deleteHour(hourId: string) {
@@ -106,11 +109,11 @@ export class EventsService {
     }
 
     getEmployeeEventsByCc(cc: string) {
-        return this.apiService.get(`${this.PATH}/get-employee-events-by-cc/${cc}`);
+        return this.apiService.get<IEmployeeEvent[]>(`${this.PATH}/get-employee-events-by-cc/${cc}`);
     }
 
     getEventEmployees(eventId: string) {
-        return this.apiService.get(`${this.PATH}/get-event-employees/${eventId}`);
+        return this.apiService.get<IEventEmployeeAssignment[]>(`${this.PATH}/get-event-employees/${eventId}`);
     }
 
     addEventEmployee(eventId: string, employeeId: string) {
@@ -126,11 +129,11 @@ export class EventsService {
     }
 
     editSectionDescription(eventId: string, sectionId: string, description: string) {
-        return this.apiService.post(`${this.PATH}/edit-section`, { eventId, sectionId, description });
+        return this.apiService.post<boolean>(`${this.PATH}/edit-section`, { eventId, sectionId, description });
     }
 
-    updateAiuSection(sectionId: string, items: any[]) {
-        return this.apiService.post(`${this.PATH}/update-aiu-section`, { sectionId, items });
+    updateAiuSection(sectionId: string, items: Item[]) {
+        return this.apiService.post<boolean>(`${this.PATH}/update-aiu-section`, { sectionId, items });
     }
 
     deleteSection(eventId: string, sectionId: string) {
@@ -138,7 +141,7 @@ export class EventsService {
     }
 
     cloneEvent(eventId: string) {
-        return this.apiService.get(`${this.PATH}/clone-event/${eventId}`);
+        return this.apiService.get<Event & { eventId: string }>(`${this.PATH}/clone-event/${eventId}`);
     }
 
     deleteEventById(eventId: string) {
@@ -154,17 +157,17 @@ export class EventsService {
     }
 
     deleteCustomerQuote(quoteId: string) {
-        return this.apiService.delete(`${this.PATH}/delete-customer-quote/${quoteId}`);
+        return this.apiService.delete<CustomerQuote>(`${this.PATH}/delete-customer-quote/${quoteId}`);
     }
 
     getCustomerQuote(quoteId: string) {
-        return this.apiService.get(`${this.PATH}/get-customer-quote/${quoteId}`);
+        return this.apiService.get<CustomerQuote>(`${this.PATH}/get-customer-quote/${quoteId}`);
     }
 
     // employee-services
 
     getEmployeeServiceByEventId(eventId: string) {
-        return this.apiService.get(`${this.PATH}/get-employee-services-by-event-id/${eventId}`);
+        return this.apiService.get<IEmployeeService[]>(`${this.PATH}/get-employee-services-by-event-id/${eventId}`);
     }
 
     addEmployeeService(employeeService: IEmployeeService) {
@@ -184,11 +187,11 @@ export class EventsService {
     }
 
     getEventBilling(eventId: string) {
-        return this.apiService.get(`${this.PATH}/get-event-billing/${eventId}`);
+        return this.apiService.get<IEventBilling>(`${this.PATH}/get-event-billing/${eventId}`);
     }
 
     getEmployeeBilling(eventId: string, employeeId: string) {
-        return this.apiService.get(`${this.PATH}/get-employee-billing/${eventId}/${employeeId}`);
+        return this.apiService.get<any[]>(`${this.PATH}/get-employee-billing/${eventId}/${employeeId}`);
     }
 
     uploadPaymentReceipt(eventId: string, employeeId: string, file: File) {
@@ -196,7 +199,7 @@ export class EventsService {
     }
 
     deletePaymentReceipt(eventId: string, employeeId: string) {
-        return this.apiService.delete(`${this.PATH}/payment-receipt/${eventId}/${employeeId}`);
+        return this.apiService.delete<void>(`${this.PATH}/payment-receipt/${eventId}/${employeeId}`);
     }
 
     private fileToBase64(file: File): Promise<string> {

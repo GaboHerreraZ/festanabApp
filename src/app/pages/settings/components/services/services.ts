@@ -11,7 +11,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { TableModule, Table as TablePrime } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
-import { BehaviorSubject, catchError, map, of, Subject, switchMap, takeUntil } from 'rxjs';
+import { BehaviorSubject, catchError, of, Subject, switchMap, takeUntil } from 'rxjs';
 import { SettingService } from '../../settings.service';
 import { TableSettings } from '../../../../core/models/table-setting';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -80,7 +80,6 @@ export class Services implements OnDestroy {
         switchMap(() =>
             this.settingService.getAllServices().pipe(
                 takeUntil(this.destroy$),
-                map((data: any) => data.data),
                 catchError(() => {
                     this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cargar el listado de servicios.' });
                     return of([]);

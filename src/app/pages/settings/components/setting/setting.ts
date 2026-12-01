@@ -1,4 +1,4 @@
-import { Component, effect, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy } from '@angular/core';
 import { IconFieldModule } from 'primeng/iconfield';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
@@ -8,7 +8,7 @@ import { ButtonModule } from 'primeng/button';
 import { SettingService } from '../../settings.service';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
-import { BehaviorSubject, catchError, map, of, Subject, switchMap, takeUntil, tap } from 'rxjs';
+import { BehaviorSubject, catchError, of, Subject, switchMap, takeUntil, tap } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 @Component({
@@ -18,8 +18,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
     templateUrl: './setting.html',
     providers: [MessageService]
 })
-export class Setting implements OnInit, OnDestroy {
+export class Setting implements OnDestroy {
     refresh$ = new BehaviorSubject<void>(undefined);
+    destroy$ = new Subject<void>();
     messageService = inject(MessageService);
 
     settingService = inject(SettingService);
@@ -28,32 +29,19 @@ export class Setting implements OnInit, OnDestroy {
         switchMap(() =>
             this.settingService.getSettings().pipe(
                 takeUntil(this.destroy$),
-                map((data) => data.data),
-                tap((data) => {
-                    const { _v, ...rest } = data;
-                    this.form.patchValue({ ...rest });
-                }),
+                tap((settings) => this.form.patchValue(settings)),
                 catchError(() => {
                     this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Error cargando porcentajes' });
-                    return of([]);
+                    return of(null);
                 })
             )
         )
     );
-    settings = toSignal(this.settings$, { initialValue: [] });
+    settings = toSignal(this.settings$, { initialValue: null });
     form!: FormGroup;
-
-    destroy$ = new Subject<void>();
 
     constructor(private fb: FormBuilder) {
         this.setForm();
-        effect(() => {
-            this.settings();
-        });
-    }
-
-    ngOnInit(): void {
-        this.refresh$.next();
     }
 
     ngOnDestroy(): void {

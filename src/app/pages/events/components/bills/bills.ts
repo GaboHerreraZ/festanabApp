@@ -213,9 +213,7 @@ export class Bills implements OnInit {
             rejectLabel: 'No',
             accept: () => {
                 this.eventService.deleteBill(item._id).subscribe({
-                    next: (data: any) => {
-                        const billDeleted = data.data;
-
+                    next: (billDeleted) => {
                         this.bills.update((bills: Bill[]) => {
                             return bills.filter((bill) => bill._id !== billDeleted._id);
                         });
@@ -251,8 +249,7 @@ export class Bills implements OnInit {
         };
 
         this.eventService.addEditBill(this.bill).subscribe({
-            next: (data: any) => {
-                const bill = data.data;
+            next: (bill) => {
                 this.bills.update((bills: Bill[]) => {
                     const billServer = bills.find((b) => b._id === bill._id);
                     if (billServer) {
@@ -293,8 +290,8 @@ export class Bills implements OnInit {
 
     private getBills() {
         this.eventService.getBills(this.eventId()).subscribe({
-            next: (data: any) => {
-                this.bills.set(data.data || []);
+            next: (bills) => {
+                this.bills.set(bills ?? []);
             }
         });
     }

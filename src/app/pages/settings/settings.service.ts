@@ -19,7 +19,7 @@ export class SettingService {
     }
 
     getAllServices() {
-        return this.apiService.get<IModule[]>(`${this.PATH_UTIL}/services/all`);
+        return this.apiService.get<IService[]>(`${this.PATH_UTIL}/services/all`);
     }
 
     addEditModule(module: IModule) {
@@ -34,7 +34,7 @@ export class SettingService {
     }
 
     getSettings() {
-        return this.apiService.get<any>(`${this.PATH_SETTING}/setting`);
+        return this.apiService.get<Setting>(`${this.PATH_SETTING}/setting`);
     }
 
     updateSettings(settings: Setting) {

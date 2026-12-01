@@ -15,7 +15,8 @@ import { EventsService } from '../../../../events.service';
 import { EmployeeService } from '../../../../../employee/employee.service';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { IEmployee } from '../../../../../../core/models/employee';
-import { BehaviorSubject, filter, map, Subject, switchMap, takeUntil } from 'rxjs';
+import { BehaviorSubject, filter, Subject, switchMap, takeUntil } from 'rxjs';
+import { apiErrorMessage } from '../../../../../../core/http/api-error';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { TextareaModule } from 'primeng/textarea';
 import { CommonModule } from '@angular/common';
@@ -86,7 +87,7 @@ export class Labour implements OnDestroy {
         switchMap(() =>
             this.eventId$.pipe(
                 filter((id) => !!id),
-                switchMap((id) => this.eventService.getHoursByEventId(id!).pipe(map((res: any) => res.data as IEmployeeHours[])))
+                switchMap((id) => this.eventService.getHoursByEventId(id!))
             )
         )
     );
@@ -191,14 +192,8 @@ export class Labour implements OnDestroy {
                     if (!approved) this.closeRejectDialog();
                     this.refresh$.next();
                 },
-                error: (error: any) => {
-                    const { message } = error?.error?.error || {};
-                    this.messageService.add({
-                        severity: 'error',
-                        summary: 'Error',
-                        detail: message || 'No se pudo actualizar el estado',
-                        life: 3000
-                    });
+                error: (error: unknown) => {
+                    this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'No se pudo actualizar el estado'), life: 3000 });
                 }
             });
     }
@@ -258,14 +253,8 @@ export class Labour implements OnDestroy {
                         this.resetForm();
                         this.refresh$.next();
                     },
-                    error: (error: any) => {
-                        const { message } = error.error.error || {};
-                        this.messageService.add({
-                            severity: 'error',
-                            summary: 'Error',
-                            detail: message,
-                            life: 3000
-                        });
+                    error: (error: unknown) => {
+                        this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'No se pudo guardar la hora'), life: 3000 });
                     }
                 });
 

@@ -13,6 +13,7 @@ import { TableSettings } from '../../../../core/models/table-setting';
 import { CustomerQuote as CustomerQuoteModel } from '../../../../core/models/customer-quote';
 import { EventsService } from '../../events.service';
 import { Subject, takeUntil } from 'rxjs';
+import { apiErrorMessage } from '../../../../core/http/api-error';
 
 @Component({
     selector: 'app-customer-quote',
@@ -118,8 +119,8 @@ export class CustomerQuote implements OnInit, OnDestroy {
             .newCustomerQuote(this.eventId())
             .pipe(takeUntil(this.destroy$))
             .subscribe({
-                next: (res: any) => {
-                    this.quotes.update((quotes) => [res.data, ...quotes]);
+                next: (quote) => {
+                    this.quotes.update((quotes) => [quote, ...quotes]);
                     this.messageService.add({
                         severity: 'success',
                         summary: 'OK',
@@ -127,9 +128,7 @@ export class CustomerQuote implements OnInit, OnDestroy {
                         life: 3000
                     });
                 },
-                error: (err) => {
-                    console.error(err);
-                }
+                error: (err: unknown) => this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(err, 'No se pudo crear la cotización'), life: 3000 })
             });
     }
 
@@ -160,12 +159,10 @@ export class CustomerQuote implements OnInit, OnDestroy {
             .getAllCustomerQuotes(eventId)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
-                next: (res: any) => {
-                    this.quotes.set(res.data);
+                next: (quotes) => {
+                    this.quotes.set(quotes);
                 },
-                error: (err) => {
-                    console.error(err);
-                }
+                error: (err: unknown) => this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(err, 'No se pudieron cargar las cotizaciones'), life: 3000 })
             });
     }
 
@@ -181,9 +178,7 @@ export class CustomerQuote implements OnInit, OnDestroy {
                     .deleteCustomerQuote(item._id)
                     .pipe(takeUntil(this.destroy$))
                     .subscribe({
-                        next: (data: any) => {
-                            const quoteDelete = data.data;
-
+                        next: (quoteDelete) => {
                             this.quotes.update((quotes: CustomerQuoteModel[]) => {
                                 return quotes.filter((quote) => quote._id !== quoteDelete._id);
                             });

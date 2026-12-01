@@ -15,6 +15,9 @@ npm test           # ng test (Karma + Jasmine)
 - **The dev server alone is not enough.** `src/environments/environment.ts` points `festanabApi` at
   `http://localhost:3000/api`, which is the sibling repo `../festanabApi` (separate git repo, run
   `npm run dev` there). Without it every screen loads empty. See **Backend** below.
+- **Never commit without the user reviewing first.** Make the changes, run the checks, then stop and
+  present a summary of the diff; only commit when the user explicitly says so for that change. This holds
+  even inside a multi-step refactor that was approved as a whole.
 - Committing is covered by the `commit` skill (`.claude/skills/commit/SKILL.md`) — it encodes this
   repo's message convention and the two-repo rule.
 - **There are no tests.** Zero `.spec.ts` files exist, so `npm test` starts Karma against an empty
@@ -88,13 +91,13 @@ its route and auth requirement.
 
 Two things to know about responses:
 
-- **Everything is enveloped.** The API returns `{ data: ... }`, so handlers read `data.data`. The
-  generics on `ApiService` calls (e.g. `get<Product[]>`) describe the payload, not the envelope, which
-  is why subscribers are typed `(data: any)`.
-- **HTTP errors arrive as `next`, not `error`.** `AuthInterceptor` catches failures and returns
-  `of(error)`, so an `HttpErrorResponse` is emitted as a success value and `ApiService`'s own
-  `catchError` never sees it. The `error:` callbacks scattered through components are effectively dead
-  code for server errors. Inspect the emitted value if you need real error handling.
+- **The envelope is removed in `ApiService`.** The API returns `{ data: ... }`; `ApiService.request`
+  maps it to `data`, so the generic on a call (`get<Product[]>`) *is* what the subscriber receives.
+  Never read `.data` in a component. A 204 (no body) yields `undefined`. All verbs take an options
+  object: `{ params?, headers?, skipLoading? }`.
+- **HTTP errors arrive on `error`.** `AuthInterceptor` only adds the token and drives the loading
+  counter; it does not swallow failures. Use `apiErrorMessage(err, fallback)`
+  (`core/http/api-error.ts`) to turn the three backend error shapes into a toast message.
 
 ### Auth
 
@@ -106,8 +109,8 @@ tables — Supabase is only the identity provider, and the API validates the tok
 ### Loading spinner
 
 `LoadingService` is a reference counter driven by `AuthInterceptor`; `<app-loading />` in `app.ts`
-renders the global overlay. Pass `skipLoading = true` as the third argument to `ApiService.get` (it sets
-the `SKIP_LOADING` `HttpContextToken`) for background requests that shouldn't flash the overlay —
+renders the global overlay. Pass `{ skipLoading: true }` in the options of any `ApiService` call (it sets
+the `SKIP_LOADING` `HttpContextToken` from `core/http/skip-loading.ts`) for background requests that shouldn't flash the overlay —
 `DashboardService` does this for all four of its calls.
 
 ### Shared table

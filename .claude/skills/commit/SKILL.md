@@ -6,6 +6,13 @@ allowed-tools: Bash, Read, Grep, Glob
 
 # Commit
 
+## -1. The user reviews before any commit
+
+Do not run `git commit` until the user has seen the change and explicitly asked for the commit.
+An approved plan or a prior "commit each phase" instruction is **not** standing approval: stage
+nothing, run the checks, summarise the diff, and wait. If the user says "commit" for a specific
+change, proceed with the steps below for that change only.
+
 ## 0. Two repos, two commits
 
 `festanabApp` (this repo, Angular) and `../festanabApi` (Express) are **separate git

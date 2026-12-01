@@ -1,7 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { ApiService } from '../../core/services/api';
-import { DashboardCardsResponse, DashboardChartResponse } from '../../core/models/dashboard';
+import { DashboardCards, DashboardChart } from '../../core/models/dashboard';
 
 @Injectable({ providedIn: 'root' })
 export class DashboardService {
@@ -9,19 +9,19 @@ export class DashboardService {
 
     private apiService = inject(ApiService);
 
-    getCards(year: number, month: number): Observable<DashboardCardsResponse> {
-        return this.apiService.get<DashboardCardsResponse>(`${this.PATH}/cards`, { year, month }, true);
+    getCards(year: number, month: number): Observable<DashboardCards> {
+        return this.apiService.get<DashboardCards>(`${this.PATH}/cards`, { params: { year, month }, skipLoading: true });
     }
 
-    getMonthlyEvents(year: number, month: number): Observable<DashboardChartResponse> {
-        return this.apiService.get<DashboardChartResponse>(`${this.PATH}/monthly-events`, { year, month }, true);
+    getMonthlyEvents(year: number, month: number): Observable<DashboardChart> {
+        return this.apiService.get<DashboardChart>(`${this.PATH}/monthly-events`, { params: { year, month }, skipLoading: true });
     }
 
-    getMonthlyUtility(year: number, month: number): Observable<DashboardChartResponse> {
-        return this.apiService.get<DashboardChartResponse>(`${this.PATH}/monthly-utility`, { year, month }, true);
+    getMonthlyUtility(year: number, month: number): Observable<DashboardChart> {
+        return this.apiService.get<DashboardChart>(`${this.PATH}/monthly-utility`, { params: { year, month }, skipLoading: true });
     }
 
-    getMonthlyHours(year: number, month: number): Observable<DashboardChartResponse> {
-        return this.apiService.get<DashboardChartResponse>(`${this.PATH}/monthly-hours`, { year, month }, true);
+    getMonthlyHours(year: number, month: number): Observable<DashboardChart> {
+        return this.apiService.get<DashboardChart>(`${this.PATH}/monthly-hours`, { params: { year, month }, skipLoading: true });
     }
 }

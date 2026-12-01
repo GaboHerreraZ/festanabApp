@@ -13,6 +13,7 @@ import { TooltipModule } from 'primeng/tooltip';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { Subject, takeUntil } from 'rxjs';
+import { apiErrorMessage } from '../../core/http/api-error';
 import { EventsService } from '../events/events.service';
 import { IEmployeeEvent, IEmployeeEventHour } from '../../core/models/hour';
 
@@ -64,8 +65,8 @@ export class EmployeeHoursRecord implements OnDestroy {
             .getEmployeeEventsByCc(value)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
-                next: (res: any) => {
-                    const list: IEmployeeEvent[] = res?.data ?? [];
+                next: (res) => {
+                    const list = res ?? [];
                     this.events.set(list);
                     this.employeeName.set(list[0]?.employee ?? '');
                     this.employeeId.set(list[0]?.employeeId ?? '');
@@ -228,14 +229,8 @@ export class EmployeeHoursRecord implements OnDestroy {
                 this.closeDialog();
                 this.search();
             },
-            error: (error: any) => {
-                const { message } = error?.error?.error || {};
-                this.messageService.add({
-                    severity: 'error',
-                    summary: 'Error',
-                    detail: message || 'No se pudo guardar la hora',
-                    life: 3000
-                });
+            error: (error: unknown) => {
+                this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'No se pudo guardar la hora'), life: 3000 });
             }
         });
     }

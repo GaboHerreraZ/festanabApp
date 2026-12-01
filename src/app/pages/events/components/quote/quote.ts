@@ -237,11 +237,11 @@ export class Quote implements OnInit {
             rejectLabel: 'No',
             accept: () => {
                 this.eventService.deleteItem(this.eventId(), this.currentSectionId, item._id).subscribe({
-                    next: (data: any) => {
+                    next: (deletedItemId) => {
                         this.eventDetail.update((event: EventDetail) => {
                             const section = event.section.find((s) => s._id === this.currentSectionId);
                             if (section) {
-                                const items = section.items.filter((i) => i._id !== data.data);
+                                const items = section.items.filter((i) => i._id !== deletedItemId);
                                 return {
                                     ...event,
                                     section: [...event.section.map((s) => (s._id === this.currentSectionId ? { ...s, items, footer: this.getFooterValues(items, s.type) } : s))]
@@ -297,8 +297,8 @@ export class Quote implements OnInit {
         });
 
         this.eventService.updateAiuSection(this.currentSectionId, newSection!).subscribe({
-            next: (data: any) => {
-                if (data) {
+            next: (updated) => {
+                if (updated) {
                     this.eventDetail.update((event: EventDetail) => {
                         const section = event.section.find((s) => s._id === this.currentSectionId);
                         if (section) {
@@ -388,7 +388,7 @@ export class Quote implements OnInit {
         this.itemDialog = false;
 
         this.eventService.saveItemSection(this.eventId(), this.currentSectionId, this.item).subscribe({
-            next: (data: any) => {
+            next: (saved) => {
                 this.submitted = false;
                 this.itemSelected = {} as Product;
                 this.item = {
@@ -399,9 +399,9 @@ export class Quote implements OnInit {
                 this.eventDetail.update((event: EventDetail) => {
                     let section = event.section.find((s) => s._id === this.currentSectionId);
                     if (section) {
-                        const itemToAdd = section.items.find((i) => i._id === data.data._id);
+                        const itemToAdd = section.items.find((i) => i._id === saved._id);
                         if (itemToAdd) {
-                            const items = section.items.map((i) => (i._id === itemToAdd._id ? data.data : i));
+                            const items = section.items.map((i) => (i._id === itemToAdd._id ? saved : i));
                             section = {
                                 ...section,
                                 items,
@@ -410,8 +410,8 @@ export class Quote implements OnInit {
                         } else {
                             section = {
                                 ...section,
-                                footer: this.getFooterValues([...section.items, data.data], section.type),
-                                items: [...section.items, data.data]
+                                footer: this.getFooterValues([...section.items, saved], section.type),
+                                items: [...section.items, saved]
                             };
                         }
                     }
@@ -429,15 +429,9 @@ export class Quote implements OnInit {
 
     saveSection() {
         this.eventService.saveSection(this.eventId(), this.selectedSection.module!).subscribe({
-            next: (data: any) => {
+            next: (section) => {
                 this.eventDetail.update((event: EventDetail) => {
-                    const newSection = {
-                        _id: data.data._id,
-                        name: data.data.name,
-                        type: data.data.type,
-                        description: data.data.description,
-                        items: []
-                    };
+                    const newSection: Section = { ...section, items: [] };
                     return {
                         ...event,
                         section: [...event.section, newSection]
@@ -497,16 +491,10 @@ export class Quote implements OnInit {
         this.eventService
             .getEventById(eventId)
             .pipe(
-                map((data: any) => {
-                    const event: EventDetail = data.data;
-                    event.section = event.section.map((section: Section) => {
-                        return {
-                            ...section,
-                            footer: this.getFooterValues(section.items, section.type)
-                        };
-                    });
-                    return event;
-                })
+                map((event) => ({
+                    ...event,
+                    section: event.section.map((section) => ({ ...section, footer: this.getFooterValues(section.items, section.type) }))
+                }))
             )
             .subscribe({
                 next: (data: EventDetail) => {
@@ -520,8 +508,8 @@ export class Quote implements OnInit {
             .getAllModule()
             .pipe(takeUntil(this.destroy$))
             .subscribe({
-                next: (data: any) => {
-                    this.sections.set(data.data);
+                next: (modules) => {
+                    this.sections.set(modules);
                 }
             });
     }
@@ -537,7 +525,7 @@ export class Quote implements OnInit {
             return of([]);
         }
 
-        return this.inventoryService.getItemInventoryByName(term).pipe(map((data: any) => data.data));
+        return this.inventoryService.getItemInventoryByName(term);
     }
 
     private getFooterValues(items: Item[], type: string): FooterValues {

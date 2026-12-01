@@ -13,6 +13,8 @@ import { EventsService } from '../../../../events.service';
 import { Table } from '../../../../../../shared/components/table/table';
 import { TableSettings } from '../../../../../../core/models/table-setting';
 import { IEmployee } from '../../../../../../core/models/employee';
+import { IEventEmployee } from '../../../../../../core/models/event-employee';
+import { apiErrorMessage } from '../../../../../../core/http/api-error';
 
 @Component({
     selector: 'app-event-staff',
@@ -46,15 +48,17 @@ export class EventStaff implements OnDestroy {
                 filter((id) => !!id),
                 switchMap((id) =>
                     this.eventService.getEventEmployees(id!).pipe(
-                        map((res: any) =>
-                            (res?.data ?? []).map((row: any) => ({
-                                _id: row._id,
-                                eventId: row.eventId,
-                                employeeId: row.employeeId?._id,
-                                employee: row.employeeId?.name,
-                                cc: row.employeeId?.cc,
-                                assignedAt: row.assignedAt
-                            }))
+                        map((rows) =>
+                            (rows ?? []).map(
+                                (row): IEventEmployee => ({
+                                    _id: row._id,
+                                    eventId: row.eventId,
+                                    employeeId: row.employeeId?._id,
+                                    employee: row.employeeId?.name,
+                                    cc: row.employeeId?.cc,
+                                    assignedAt: row.assignedAt
+                                })
+                            )
                         )
                     )
                 )
@@ -116,9 +120,8 @@ export class EventStaff implements OnDestroy {
                     this.selectedEmployee = null;
                     this.refresh$.next();
                 },
-                error: (error: any) => {
-                    const { message } = error?.error?.error || {};
-                    this.messageService.add({ severity: 'error', summary: 'Error', detail: message || 'No se pudo asignar el empleado', life: 3000 });
+                error: (error: unknown) => {
+                    this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'No se pudo asignar el empleado'), life: 3000 });
                 }
             });
     }

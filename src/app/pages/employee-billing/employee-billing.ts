@@ -260,8 +260,8 @@ export class EmployeeBilling {
                 !eventId || !employeeId
                     ? of(null)
                     : this.eventService.getEmployeeBilling(eventId, employeeId).pipe(
-                          map((res: any) => {
-                              const data = res.data[0];
+                          map((res) => {
+                              const data = res[0];
                               const { event } = data;
                               const { billing, ...rest } = event;
 

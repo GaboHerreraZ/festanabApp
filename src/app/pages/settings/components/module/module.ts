@@ -12,7 +12,7 @@ import { TableModule, Table as TablePrime } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
 import { IModule } from '../../../../core/models/module';
-import { BehaviorSubject, catchError, map, of, Subject, switchMap, takeUntil } from 'rxjs';
+import { BehaviorSubject, catchError, of, Subject, switchMap, takeUntil } from 'rxjs';
 import { SettingService } from '../../settings.service';
 import { TableSettings } from '../../../../core/models/table-setting';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -63,7 +63,6 @@ export class Module implements OnDestroy {
         switchMap(() =>
             this.settingService.getAllModule().pipe(
                 takeUntil(this.destroy$),
-                map((data: any) => data.data),
                 catchError(() => {
                     this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cargar el listado de módulos.' });
                     return of([]);

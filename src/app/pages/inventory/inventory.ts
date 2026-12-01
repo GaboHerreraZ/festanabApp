@@ -78,14 +78,14 @@ export class Inventory implements OnInit, OnDestroy {
         }
 
         this.inventoryService.addNewProduct(this.product).subscribe({
-            next: (data: any) => {
+            next: (saved) => {
                 this.service.add({ severity: 'success', summary: 'Successful', detail: 'Producto guardado correctamente.', life: 3000 });
 
-                const exist = _products.some((item) => item._id === data.data._id);
+                const exist = _products.some((item) => item._id === saved._id);
                 if (exist) {
-                    _products = _products.map((item) => (item._id === data.data._id ? data.data : item));
+                    _products = _products.map((item) => (item._id === saved._id ? saved : item));
                 } else {
-                    _products.push(data.data);
+                    _products.push(saved);
                 }
 
                 this.products.set([..._products]);
@@ -147,8 +147,8 @@ export class Inventory implements OnInit, OnDestroy {
             .getAllInventory()
             .pipe(takeUntil(this.destroy$))
             .subscribe({
-                next: (data: any) => {
-                    this.products.set(data.data);
+                next: (products) => {
+                    this.products.set(products);
                 },
                 error: () => {
                     this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cargar el inventario.' });

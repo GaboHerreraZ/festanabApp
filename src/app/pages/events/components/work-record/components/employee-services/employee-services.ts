@@ -15,7 +15,9 @@ import { Table } from '../../../../../../shared/components/table/table';
 import { EmployeeService } from '../../../../../employee/employee.service';
 import { AutoCompleteCompleteEvent, AutoCompleteModule, AutoCompleteSelectEvent } from 'primeng/autocomplete';
 import { IEmployee } from '../../../../../../core/models/employee';
-import { BehaviorSubject, filter, map, Subject, switchMap, takeUntil } from 'rxjs';
+import { BehaviorSubject, filter, Subject, switchMap, takeUntil } from 'rxjs';
+import { IService } from '../../../../../../core/models/service';
+import { apiErrorMessage } from '../../../../../../core/http/api-error';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { CommonModule } from '@angular/common';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -71,7 +73,7 @@ export class EmployeeServices implements OnDestroy {
 
     form!: FormGroup;
 
-    services = toSignal(this.settingService.getAllServices().pipe(map((data: any) => data.data)), { initialValue: [] });
+    services = toSignal(this.settingService.getAllServices(), { initialValue: [] as IService[] });
 
     employees = input<IEmployee[]>([]);
 
@@ -83,7 +85,7 @@ export class EmployeeServices implements OnDestroy {
         switchMap(() =>
             this.eventId$.pipe(
                 filter((id) => !!id),
-                switchMap((id) => this.eventService.getEmployeeServiceByEventId(id!).pipe(map((data: any) => data.data)))
+                switchMap((id) => this.eventService.getEmployeeServiceByEventId(id!))
             )
         )
     );
@@ -262,14 +264,8 @@ export class EmployeeServices implements OnDestroy {
 
                         this.refresh$.next();
                     },
-                    error: (error: any) => {
-                        const { message } = error.error.error || {};
-                        this.messageService.add({
-                            severity: 'error',
-                            summary: 'Error',
-                            detail: message,
-                            life: 3000
-                        });
+                    error: (error: unknown) => {
+                        this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(error, 'No se pudo guardar el servicio'), life: 3000 });
                     }
                 });
 

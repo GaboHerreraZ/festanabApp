@@ -12,7 +12,7 @@ import { Table as TableModel, TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
 import { IEmployee } from '../../core/models/employee';
-import { BehaviorSubject, catchError, map, of, Subject, switchMap, takeUntil } from 'rxjs';
+import { BehaviorSubject, catchError, of, Subject, switchMap, takeUntil } from 'rxjs';
 import { EmployeeService } from './employee.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { TableSettings } from '../../core/models/table-setting';
@@ -42,7 +42,6 @@ export class Employee implements OnInit, OnDestroy {
         switchMap(() =>
             this.employeeService.getAllEmployee().pipe(
                 takeUntil(this.destroy$),
-                map((data: any) => data.data),
                 catchError(() => {
                     this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cargar el listado de empleados.' });
                     return of([]);

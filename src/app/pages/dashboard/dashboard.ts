@@ -97,8 +97,8 @@ export class Dashboard implements OnInit, OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (response) => {
-                    this.cards.set(response.data);
-                    this.monthLabel.set(response.data.period.monthLabel);
+                    this.cards.set(response);
+                    this.monthLabel.set(response.period.monthLabel);
                     this.loadingCards.set(false);
                 },
                 error: () => this.loadingCards.set(false)
@@ -112,7 +112,7 @@ export class Dashboard implements OnInit, OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (response) => {
-                    this.monthlyEventsData.set(this.toChartData(response.data));
+                    this.monthlyEventsData.set(this.toChartData(response));
                     this.loadingMonthlyEvents.set(false);
                 },
                 error: () => this.loadingMonthlyEvents.set(false)
@@ -126,7 +126,7 @@ export class Dashboard implements OnInit, OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (response) => {
-                    this.monthlyUtilityData.set(this.toChartData(response.data));
+                    this.monthlyUtilityData.set(this.toChartData(response));
                     this.loadingMonthlyUtility.set(false);
                 },
                 error: () => this.loadingMonthlyUtility.set(false)
@@ -140,7 +140,7 @@ export class Dashboard implements OnInit, OnDestroy {
             .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (response) => {
-                    const chart = response.data;
+                    const chart = response;
                     this.monthlyHoursData.set({
                         labels: chart.labels,
                         datasets: chart.datasets.map((d) => ({ ...d, fill: false, tension: 0.4 }))

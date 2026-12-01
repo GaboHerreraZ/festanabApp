@@ -49,9 +49,8 @@ export class CustomerQuotation implements OnInit, OnDestroy {
         this.eventService
             .getCustomerQuote(id)
             .pipe(takeUntil(this.destroy$))
-            .subscribe((res: any) => {
-                const data = res.data;
-                this.sections = data.detail.section.filter((item: any) => item.type === 'client');
+            .subscribe((data) => {
+                this.sections = data.detail.section.filter((item) => item.type === 'client');
                 this.sections.forEach((section: any) => {
                     const newDescription = section.description.replace(/\n/g, '<br>');
                     section.description = this.domsanitizer.bypassSecurityTrustHtml(newDescription);

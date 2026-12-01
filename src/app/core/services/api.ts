@@ -1,34 +1,63 @@
-import { Injectable } from '@angular/core';
-import { HttpClient, HttpContext, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { catchError, throwError, Observable } from 'rxjs';
+import { inject, Injectable } from '@angular/core';
+import { HttpClient, HttpContext, HttpHeaders, HttpParams } from '@angular/common/http';
+import { map, Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import { SKIP_LOADING } from '../interceptor/auth.interceptor';
+import { SKIP_LOADING } from '../http/skip-loading';
 
+/** Every successful API response is wrapped as `{ data: ... }`. */
+export interface Envelope<T> {
+    data: T;
+}
+
+export type QueryParams = HttpParams | Record<string, string | number | boolean | readonly (string | number | boolean)[]>;
+
+export interface RequestOptions {
+    params?: QueryParams;
+    headers?: HttpHeaders | Record<string, string | string[]>;
+    /** Keep the global overlay hidden for this request (background refreshes). */
+    skipLoading?: boolean;
+}
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+/**
+ * Thin typed wrapper over HttpClient for `environment.festanabApi`.
+ * The `{ data }` envelope is removed here, so `T` is the payload the caller actually uses.
+ * HTTP failures surface on the `error` channel (the interceptor does not swallow them).
+ */
 @Injectable({ providedIn: 'root' })
 export class ApiService {
-    private baseUrl = environment.festanabApi;
+    private readonly http = inject(HttpClient);
+    private readonly baseUrl = environment.festanabApi;
 
-    constructor(private http: HttpClient) {}
-
-    get<T>(endpoint: string, params?: Record<string, any>, skipLoading = false): Observable<T> {
-        const context = new HttpContext().set(SKIP_LOADING, skipLoading);
-        return this.http.get<T>(`${this.baseUrl}/${endpoint}`, { params, context }).pipe(catchError(this.handleError));
+    get<T>(endpoint: string, options?: RequestOptions): Observable<T> {
+        return this.request<T>('GET', endpoint, undefined, options);
     }
 
-    post<T>(endpoint: string, data: any, headers?: HttpHeaders): Observable<T> {
-        return this.http.post<T>(`${this.baseUrl}/${endpoint}`, data, { headers }).pipe(catchError(this.handleError));
+    post<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+        return this.request<T>('POST', endpoint, body, options);
     }
 
-    delete<T>(endpoint: string, headers?: HttpHeaders): Observable<T> {
-        return this.http.delete<T>(`${this.baseUrl}/${endpoint}`, { headers }).pipe(catchError(this.handleError));
+    put<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+        return this.request<T>('PUT', endpoint, body, options);
     }
 
-    patch<T>(endpoint: string, data: any, headers?: HttpHeaders): Observable<T> {
-        return this.http.patch<T>(`${this.baseUrl}/${endpoint}`, data, { headers }).pipe(catchError(this.handleError));
+    patch<T>(endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+        return this.request<T>('PATCH', endpoint, body, options);
     }
 
-    private handleError(error: HttpErrorResponse) {
-        console.error('API error:', error);
-        return throwError(() => error);
+    delete<T>(endpoint: string, options?: RequestOptions): Observable<T> {
+        return this.request<T>('DELETE', endpoint, undefined, options);
+    }
+
+    private request<T>(method: Method, endpoint: string, body: unknown, options?: RequestOptions): Observable<T> {
+        const context = new HttpContext().set(SKIP_LOADING, options?.skipLoading ?? false);
+
+        return (
+            this.http
+                .request<Envelope<T> | null>(method, `${this.baseUrl}/${endpoint}`, { body, params: options?.params, headers: options?.headers, context })
+                // A 204 (e.g. delete payment-receipt) has no body, hence the null guard.
+                .pipe(map((res) => (res ? res.data : (undefined as T))))
+        );
     }
 }

@@ -34,11 +34,3 @@ export interface DashboardChart {
     labels: string[];
     datasets: DashboardChartDataset[];
 }
-
-export interface DashboardCardsResponse {
-    data: DashboardCards;
-}
-
-export interface DashboardChartResponse {
-    data: DashboardChart;
-}

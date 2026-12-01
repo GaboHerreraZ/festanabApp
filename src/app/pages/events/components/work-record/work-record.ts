@@ -7,7 +7,8 @@ import { EmployeeServices } from './components/employee-services/employee-servic
 import { EventStaff } from './components/event-staff/event-staff';
 import { EmployeeService } from '../../../employee/employee.service';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { map, Subject, takeUntil } from 'rxjs';
+import { Subject, takeUntil } from 'rxjs';
+import { IEmployee } from '../../../../core/models/employee';
 import { ButtonModule } from 'primeng/button';
 import { EventsService } from '../../events.service';
 import { MessageService } from 'primeng/api';
@@ -36,13 +37,7 @@ export class WorkRecord implements OnDestroy {
 
     eventService = inject(EventsService);
 
-    employees = toSignal(
-        this.employeeService.getAllEmployee().pipe(
-            takeUntil(this.destroy$),
-            map((data: any) => data.data)
-        ),
-        { initialValue: [] }
-    );
+    employees = toSignal(this.employeeService.getAllEmployee().pipe(takeUntil(this.destroy$)), { initialValue: [] as IEmployee[] });
 
     @ViewChild(EventBilling) eventBillingRef!: EventBilling;
 

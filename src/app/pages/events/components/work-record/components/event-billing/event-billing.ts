@@ -1,7 +1,7 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { EventsService } from '../../../../events.service';
-import { BehaviorSubject, filter, map, switchMap } from 'rxjs';
+import { BehaviorSubject, filter, switchMap } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { AccordionModule } from 'primeng/accordion';
 import { InputTextModule } from 'primeng/inputtext';
@@ -17,8 +17,9 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { DialogModule } from 'primeng/dialog';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
-import { HttpErrorResponse } from '@angular/common/http';
+import { apiErrorMessage } from '../../../../../../core/http/api-error';
 import { IPaymentReceipt } from '../../../../../../core/models/payment-receipt';
+import { IEmployeeBilling } from '../../../../../../core/models/event-billing';
 
 // Espeja el allowlist del API: event/payment-receipt valida lo mismo.
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
@@ -276,22 +277,16 @@ export class EventBilling {
         switchMap(() =>
             this.eventId$.pipe(
                 filter((id) => !!id),
-                switchMap((id) =>
-                    this.eventService.getEventBilling(id!).pipe(
-                        map((data: any) => {
-                            return data.data;
-                        })
-                    )
-                )
+                switchMap((id) => this.eventService.getEventBilling(id!))
             )
         )
     );
 
-    eventBilling = toSignal(this.eventBilling$, { initialValue: [] });
+    eventBilling = toSignal(this.eventBilling$, { initialValue: null });
 
     receiptDialog = false;
 
-    selectedEmployee = signal<any>(null);
+    selectedEmployee = signal<IEmployeeBilling | null>(null);
 
     selectedFile = signal<File | null>(null);
 
@@ -299,7 +294,7 @@ export class EventBilling {
 
     constructor(private clipboard: Clipboard) {}
 
-    openReceiptDialog(employee: any) {
+    openReceiptDialog(employee: IEmployeeBilling) {
         this.selectedEmployee.set(employee);
         this.selectedReceipt.set(employee?.paymentReceipt ?? null);
         this.selectedFile.set(null);
@@ -344,13 +339,14 @@ export class EventBilling {
 
         if (!file || !employee || !eventId) return;
 
-        this.eventService.uploadPaymentReceipt(eventId, employee.employeeId, file).subscribe((res: any) => {
-            if (this.isApiError(res)) return;
-
-            this.messageService.add({ severity: 'success', summary: 'OK', detail: 'Comprobante de pago cargado', life: 3000 });
-            this.receiptDialog = false;
-            this.selectedFile.set(null);
-            this.refresh$.next();
+        this.eventService.uploadPaymentReceipt(eventId, employee.employeeId, file).subscribe({
+            next: () => {
+                this.messageService.add({ severity: 'success', summary: 'OK', detail: 'Comprobante de pago cargado', life: 3000 });
+                this.receiptDialog = false;
+                this.selectedFile.set(null);
+                this.refresh$.next();
+            },
+            error: (err: unknown) => this.notifyError(err)
         });
     }
 
@@ -367,31 +363,21 @@ export class EventBilling {
             acceptLabel: 'Sí',
             rejectLabel: 'No',
             accept: () => {
-                this.eventService.deletePaymentReceipt(eventId, employee.employeeId).subscribe((res: any) => {
-                    if (this.isApiError(res)) return;
-
-                    this.messageService.add({ severity: 'success', summary: 'OK', detail: 'Comprobante de pago eliminado', life: 3000 });
-                    this.receiptDialog = false;
-                    this.selectedReceipt.set(null);
-                    this.refresh$.next();
+                this.eventService.deletePaymentReceipt(eventId, employee.employeeId).subscribe({
+                    next: () => {
+                        this.messageService.add({ severity: 'success', summary: 'OK', detail: 'Comprobante de pago eliminado', life: 3000 });
+                        this.receiptDialog = false;
+                        this.selectedReceipt.set(null);
+                        this.refresh$.next();
+                    },
+                    error: (err: unknown) => this.notifyError(err)
                 });
             }
         });
     }
 
-    // AuthInterceptor devuelve of(error), así que los fallos llegan por next.
-    private isApiError(res: any) {
-        if (res instanceof HttpErrorResponse || res?.error) {
-            this.messageService.add({
-                severity: 'error',
-                summary: 'Error',
-                detail: res?.error?.message ?? res?.error ?? 'No se pudo completar la operación',
-                life: 4000
-            });
-            return true;
-        }
-
-        return false;
+    private notifyError(err: unknown) {
+        this.messageService.add({ severity: 'error', summary: 'Error', detail: apiErrorMessage(err, 'No se pudo completar la operación'), life: 4000 });
     }
 
     seeBilling(employee: any) {

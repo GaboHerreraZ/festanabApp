@@ -11,7 +11,7 @@ import { Table as TablePrime, TableModule } from 'primeng/table';
 import { ToastModule } from 'primeng/toast';
 import { ToolbarModule } from 'primeng/toolbar';
 import { Event as EventFesta } from '../../core/models/event';
-import { BehaviorSubject, catchError, debounceTime, distinctUntilChanged, map, of, Subject, switchMap, takeUntil } from 'rxjs';
+import { BehaviorSubject, catchError, debounceTime, distinctUntilChanged, of, Subject, switchMap, takeUntil } from 'rxjs';
 import { EventsService } from './events.service';
 import { MessageService } from 'primeng/api';
 import { DatePickerModule } from 'primeng/datepicker';
@@ -101,13 +101,6 @@ export class Events {
         switchMap((filters) =>
             this.eventService.getAllEvents(filters).pipe(
                 takeUntil(this.destroy$),
-                map((res: any) => res.data),
-                map((res: any) =>
-                    res.map((event: any) => {
-                        const statusLabel = this.statusLabels[event.status] || 'En Cotización';
-                        return { ...event, statusLabel };
-                    })
-                ),
                 catchError(() => {
                     this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo cargar las cotizaciones.' });
                     return of([]);
@@ -278,10 +271,8 @@ export class Events {
             .cloneEvent(event._id!)
             .pipe(takeUntil(this.destroy$))
             .subscribe({
-                next: (response: any) => {
-                    const { data } = response;
-                    const newData = { ...data, _id: data.eventId };
-                    this.goEventDetail(newData);
+                next: (cloned) => {
+                    this.goEventDetail({ ...cloned, _id: cloned.eventId });
                 },
                 error: () => {
                     this.service.add({ severity: 'error', summary: 'Error', detail: 'No se pudo clonar el evento.' });
@@ -294,10 +285,7 @@ export class Events {
 
         this.eventService
             .addEditEvents(event)
-            .pipe(
-                takeUntil(this.destroy$),
-                map((res: any) => res.data)
-            )
+            .pipe(takeUntil(this.destroy$))
             .subscribe({
                 next: (data) => {
                     this.service.add({ severity: 'success', summary: 'Successful', detail: 'Evento guardado correctamente.', life: 3000 });
@@ -340,7 +328,7 @@ export class Events {
             return of([]);
         }
 
-        return this.customerService.getCustomerByName(term).pipe(map((data: any) => data.data));
+        return this.customerService.getCustomerByName(term);
     }
 
     getSeverity(status: string) {

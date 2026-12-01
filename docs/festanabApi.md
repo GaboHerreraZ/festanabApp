@@ -126,7 +126,7 @@ still requires a token.
 | `uploadPaymentReceipt` | `POST payment-receipt/:eventId/:employeeId` | token; base64 JSON body |
 | `deletePaymentReceipt` | `DELETE payment-receipt/:eventId/:employeeId` | token; **204**, no envelope |
 | `cloneEvent` | `GET clone-event/:eventId` | token, **writes** |
-| `deleteEventById` | `DELETE delete-event/:id` | token, **incomplete cascade** |
+| `deleteEventById` | `DELETE delete-event/:id` | token; transactional cascade over every `eventId` collection, 404 if the event does not exist |
 
 ### Other services
 
@@ -148,13 +148,14 @@ The `CrudService` methods are `list()`, `save()`, `remove(id)` and `search(term)
 
 Three routes mutate on GET. Don't prefetch or retry them casually:
 
-- `GET event/event-detail/:eventId` — **auto-creates and saves** a seeded `EventDetail` with
-  default Spanish sections ("Logistica", "Administración, Imprevistos y Utilidad") when none
-  exists.
-- `GET event/event-billing/:id` (`setEventBilling`) — deletes the prior `EventBilling`
-  snapshot and rebuilds it. This is what `WorkRecord.settleEvent()` calls. Anything written
-  *into* `event.billing[]` is destroyed here, which is exactly why payment receipts live in
-  their own collection and are joined at read time: they survive a re-settlement.
+- `GET event/event-detail/:eventId` — **creates** a seeded `EventDetail` with default Spanish
+  sections ("Logistica", "Administración, Imprevistos y Utilidad") when none exists. It is an
+  atomic upsert backed by a unique index on `eventId`, so concurrent first loads are safe.
+- `GET event/event-billing/:id` (`setEventBilling`) — **replaces** the `EventBilling` snapshot
+  in one atomic upsert (unique index on `event._id`). This is what `WorkRecord.settleEvent()`
+  calls. Anything written *into* `event.billing[]` is destroyed here, which is exactly why
+  payment receipts live in their own collection and are joined at read time: they survive a
+  re-settlement.
 - `GET event/clone-event/:eventId` — creates a new event.
 
 ## Where a backend change goes
@@ -202,8 +203,9 @@ event-employees, billing, dashboard), `inventory`, `employee`, `customer`, `sett
   employee's `Hour` records for the event.
 - **`CustomerQuote`** — immutable snapshot of totals + the whole `EventDetail`, with
   `utility = totalRentalPrice - totalHourCost - totalBillValue`.
-- **`EventBilling`** — immutable settlement snapshot, rebuilt by `setEventBilling` from a
-  `$unionWith` aggregation that merges employees with hours and employees with only services.
+- **`EventBilling`** — immutable settlement snapshot, one per event, rebuilt by
+  `setEventBilling` from two grouped aggregations (hours per employee, services per employee)
+  merged in memory; `grandTotal = totalHours + totalServices + transportAllowance`.
 - **`PaymentReceipt`** — one doc per `(eventId, employeeId)` (unique compound index) holding
   the Supabase Storage metadata of the transfer receipt: `url`, `path`, `fileName`,
   `mimeType`, `size`, `uploadedAt`. Deliberately **outside** the `EventBilling` snapshot;
@@ -341,18 +343,21 @@ These are real, and they explain behaviour you will hit in this app:
   `IEmployee.cc` is `number` while `IHour.cc` is `string`, mirroring the split.
 - **`auxiliaryTrasport`** is misspelled identically on both sides — it is the wire name.
   Same for `datails` in the error body.
-- **Cascading deletes are manual and incomplete.** `deleteEventById` deletes the event,
-  hours, detail, customer quotes, employee services and payment receipts (the docs plus their
-  Storage objects, best effort) — sequentially, no transaction. `EventBilling` and
-  `EventEmployee` are still left behind. Any new `eventId`-keyed collection has to be added
-  to that controller by hand.
+- **Cascading deletes live in `event-cascade.service.ts`.** `deleteEventCascade` removes the
+  event plus every model in `EVENT_CHILD_MODELS` (hours, detail, quotes, employee services,
+  assignments, receipts) and the `EventBilling` snapshot inside a transaction (sequential
+  fallback on a standalone Mongo), then the receipt files in Storage best effort. A new
+  `eventId`-keyed collection only needs a line in that list.
 - **The receipts bucket is public and its URLs are permanent.** A leaked receipt URL stays
   readable by whoever holds it — the same exposure as the comprobante link itself, and the
   path is not guessable. Deleting or replacing a receipt removes the object, so any URL
   already shared for it stops working.
-- **Aggregations hard-code collection names** (`"events"`, `"hours"`, `"employeeservices"`,
-  `"eventemployees"`), so renaming a Mongoose model silently breaks dashboard and billing
-  queries.
+- **Indexes exist since Dec 2026** on every collection the services filter by (`eventId`,
+  `employeeId`, `date`, `status`), with unique ones on `EventDetail.eventId`,
+  `EventBilling.event._id` and `EventEmployee {eventId, employeeId}`. `Employee.cc` is indexed
+  but **not** unique: the database holds duplicate cédulas (`npm run find-duplicates` in the
+  API lists them). Every schema has `timestamps: true`, so new documents carry
+  `createdAt`/`updatedAt`; old ones do not.
 - **Language split.** Domain vocabulary, comments and client-facing messages are Spanish;
   identifiers are English with Spanish abbreviations (`hrsExtDomNoc`). Follow the
   surrounding file on both sides.

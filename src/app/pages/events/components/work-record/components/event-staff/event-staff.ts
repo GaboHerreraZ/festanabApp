@@ -67,18 +67,12 @@ export class EventStaff implements OnDestroy {
 
     eventEmployees = toSignal(this.eventEmployees$, { initialValue: [] });
 
-    tableSettings: TableSettings = {
-        includesTotal: false,
+    tableSettings: TableSettings<IEventEmployee> = {
+        globalFilters: ['employee', 'cc'],
         columns: [
-            { field: 'employee', header: 'Empleado' },
-            { field: 'cc', header: 'Cédula' },
-            { field: 'assignedAt', header: 'Asignado el' }
-        ],
-        globalFiltes: ['employee', 'cc'],
-        header: [
-            { pipe: null, id: 'employee', title: 'Empleado', size: '20rem' },
-            { pipe: null, id: 'cc', title: 'Cédula', size: '14rem' },
-            { pipe: 'date', id: 'assignedAt', title: 'Asignado el', size: '16rem' }
+            { field: 'employee', title: 'Empleado', width: '20rem' },
+            { field: 'cc', title: 'Cédula', width: '14rem' },
+            { format: 'date', field: 'assignedAt', title: 'Asignado el', width: '16rem' }
         ],
         actions: [
             {
@@ -86,7 +80,7 @@ export class EventStaff implements OnDestroy {
                 icon: 'pi pi-trash',
                 tooltip: 'Eliminar',
                 severity: 'danger',
-                action: (rowData: any) => this.removeEmployee(rowData.item)
+                action: (row) => this.removeEmployee(row)
             }
         ]
     };

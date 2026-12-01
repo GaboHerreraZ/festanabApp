@@ -22,63 +22,54 @@ import { ConfirmService } from '@core/services/confirm';
     imports: [ButtonModule, CommonModule, Table, ToolbarModule]
 })
 export class CustomerQuote implements OnInit, OnDestroy {
-    tableSettings: TableSettings = {
-        includesTotal: true,
+    tableSettings: TableSettings<CustomerQuoteModel> = {
         columns: [
-            { field: 'createdAt', header: 'Fecha Creación' },
-            { field: 'totalRentalPrice', header: 'Costo Total' },
-            { field: 'totalHourCost', header: 'Total Mano de Obra' },
-            { field: 'totalBillValue', header: 'Total Gastos' },
-            { field: 'utility', header: 'Utilidad' }
-        ],
-        globalFiltes: ['employee', 'cc'],
-        header: [
             {
-                pipe: 'date',
-                id: 'createdAt',
+                format: 'date',
+                field: 'createdAt',
                 title: 'Fecha Creación',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: 'price',
-                id: 'totalRentalPrice',
+                format: 'cop',
+                field: 'totalRentalPrice',
                 title: 'Costo Total',
-                size: '12rem'
+                width: '12rem'
             },
             {
-                pipe: 'price',
-                id: 'totalHourCost',
+                format: 'cop',
+                field: 'totalHourCost',
                 title: 'Total Mano de Obra',
-                size: '14rem'
+                width: '14rem'
             },
             {
-                pipe: 'price',
-                id: 'totalBillValue',
+                format: 'cop',
+                field: 'totalBillValue',
                 title: 'Total Gastos',
-                size: '14rem'
+                width: '14rem'
             },
             {
-                pipe: 'price',
-                id: 'utility',
+                format: 'cop',
+                field: 'utility',
                 title: 'Utilidad',
-                size: '14rem'
+                width: '14rem'
             }
         ],
         actions: [
             {
                 id: 'edit',
                 icon: 'pi pi-eye',
-                action: (rowData: any) => this.viewQuote(rowData.item)
+                action: (row) => this.viewQuote(row)
             },
             {
                 id: 'copy',
                 icon: 'pi pi-copy',
-                action: (rowData: any) => this.copyUrlQuote(rowData.item)
+                action: (row) => this.copyUrlQuote(row)
             },
             {
                 id: 'delete',
                 icon: 'pi pi-trash',
-                action: (rowData: any) => this.deleteQuote(rowData.item)
+                action: (row) => this.deleteQuote(row)
             }
         ]
     };

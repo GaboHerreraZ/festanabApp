@@ -32,6 +32,7 @@ export interface IHour {
     employeeId: string; // ID del empleado
     approved?: boolean;
     approvedAt?: string | Date | null;
+    observations?: string;
 }
 
 export interface IEmployeeHours {

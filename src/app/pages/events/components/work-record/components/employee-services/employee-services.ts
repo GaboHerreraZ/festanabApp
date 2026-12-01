@@ -77,79 +77,63 @@ export class EmployeeServices implements OnDestroy {
 
     hasErrorTime: boolean = false;
 
-    tableSettings: TableSettings = {
-        includesTotal: true,
+    tableSettings: TableSettings<IEmployeeService> = {
+        globalFilters: ['employee', 'cc'],
         columns: [
-            { field: 'employee', header: 'Empleado' },
-            { field: 'cc', header: 'Cédula' },
-            { field: 'date', header: 'Fecha' },
-            { field: 'quantity', header: 'Cantidad' },
-            { field: 'service', header: 'Servicio' },
-            { field: 'servicePrice', header: 'Precio Servicio' },
-            { field: 'total', header: 'Total a Pagar' },
-            { field: 'observations', header: 'Observaciones' }
-        ],
-        globalFiltes: ['employee', 'cc'],
-        header: [
             {
-                pipe: null,
-                id: 'employee',
+                field: 'employee',
                 title: 'Empleado',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: null,
-                id: 'cc',
+                field: 'cc',
                 title: 'Cédula',
-                size: '12rem'
+                width: '12rem'
             },
             {
-                pipe: 'date',
-                id: 'date',
+                format: 'date',
+                field: 'date',
                 title: 'Fecha',
-                size: '14rem'
+                width: '14rem'
             },
             {
-                pipe: null,
-                id: 'quantity',
+                field: 'quantity',
                 title: 'Cantidad',
-                size: '14rem'
+                width: '14rem'
             },
             {
-                pipe: null,
-                id: 'service',
+                field: 'service',
                 title: 'Servicio',
-                size: '14rem'
+                width: '14rem'
             },
             {
-                pipe: 'price',
-                id: 'servicePrice',
+                format: 'cop',
+                field: 'servicePrice',
                 title: 'Precio Servicio',
-                size: '14rem'
+                width: '14rem'
             },
             {
-                pipe: 'price',
-                id: 'total',
+                format: 'cop',
+                field: 'total',
                 title: 'Total a Pagar',
-                size: '12rem'
+                width: '12rem'
             },
             {
-                pipe: null,
-                id: 'observations',
+                field: 'observations',
                 title: 'Descripción',
-                size: '16rem'
+                width: '16rem'
             }
         ],
         actions: [
             {
                 id: 'edit',
                 icon: 'pi pi-pencil',
-                action: (rowData: any) => this.openNew(rowData.item)
+                action: (row) => this.openNew(row)
             },
             {
                 id: 'delete',
                 icon: 'pi pi-trash',
-                action: (rowData: any) => this.deleteItem(rowData.item)
+                action: (row) => this.deleteItem(row)
             }
         ]
     };

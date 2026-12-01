@@ -3,24 +3,21 @@ import { Component, inject, OnDestroy, OnInit, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { IconFieldModule } from 'primeng/iconfield';
-import { InputIconModule } from 'primeng/inputicon';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
-import { Table, TableModule } from 'primeng/table';
 import { ToolbarModule } from 'primeng/toolbar';
 import { InventoryService } from './inventory.service';
 import { Subject, takeUntil } from 'rxjs';
-import { Column } from '../../core/models/column';
 import { Product } from '../../core/models/product';
 import { TextareaModule } from 'primeng/textarea';
 import { exportInventoryToExcel } from '../../shared/utils/export-inventory';
 import { NotificationService } from '@core/services/notification';
-import { CopPipe } from '@shared/pipes/cop.pipe';
+import { Table } from '@shared/components/table/table';
+import { TableSettings } from '@core/models/table-setting';
 
 @Component({
     selector: 'app-inventory',
-    imports: [CommonModule, ButtonModule, TextareaModule, InputTextModule, TableModule, ToolbarModule, IconFieldModule, InputIconModule, InputNumberModule, DialogModule, FormsModule, CopPipe],
+    imports: [CommonModule, ButtonModule, TextareaModule, InputTextModule, Table, ToolbarModule, InputNumberModule, DialogModule, FormsModule],
     standalone: true,
     templateUrl: './inventory.html'
 })
@@ -33,7 +30,17 @@ export class Inventory implements OnInit, OnDestroy {
 
     products = signal<Product[]>([]);
 
-    cols!: Column[];
+    readonly tableSettings: TableSettings<Product> = {
+        recordLabel: 'productos',
+        globalFilters: ['name'],
+        columns: [
+            { field: 'quantity', title: 'Cantidad', width: '6rem' },
+            { field: 'name', title: 'Nombre', width: '16rem' },
+            { field: 'rentalPrice', title: 'Precio Alquiler', width: '10rem', format: 'cop' },
+            { field: 'description', title: 'Descripción', width: '16rem', sortable: false }
+        ],
+        actions: [{ id: 'edit', icon: 'pi pi-pencil', action: (product) => this.editProduct(product) }]
+    };
 
     destroy$ = new Subject<void>();
 
@@ -42,7 +49,6 @@ export class Inventory implements OnInit, OnDestroy {
     private readonly notify = inject(NotificationService);
 
     ngOnInit() {
-        this.loadData();
         this.getAllInventory();
     }
 
@@ -55,10 +61,6 @@ export class Inventory implements OnInit, OnDestroy {
         this.product = {};
         this.submitted = false;
         this.productDialog = true;
-    }
-
-    onGlobalFilter(table: Table, event: Event) {
-        table.filterGlobal((event.target as HTMLInputElement).value, 'contains');
     }
 
     hideDialog() {
@@ -107,15 +109,6 @@ export class Inventory implements OnInit, OnDestroy {
     editProduct(product: Product) {
         this.product = { ...product };
         this.productDialog = true;
-    }
-
-    private loadData() {
-        this.cols = [
-            { field: 'name', header: 'Nombre' },
-            { field: 'quantity', header: 'Cantidad' },
-            { field: 'rentalPrice', header: 'Precio Alquiler' },
-            { field: 'description', header: 'Descripción' }
-        ];
     }
 
     private getAllInventory() {

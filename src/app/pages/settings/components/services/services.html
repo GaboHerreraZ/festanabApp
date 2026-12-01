@@ -7,7 +7,7 @@
             <p-button label="Agregar Servicio" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="newService()" />
         </ng-template>
     </p-toolbar>
-    <app-table [parentId]="''" [tableSettings]="tableSettings" [title]="'Administrar Servicios'" [data]="lServices" />
+    <app-table [settings]="tableSettings" [title]="'Administrar Servicios'" [data]="lServices" />
 </div>
 
 <p-dialog [(visible)]="serviceDialog" [style]="{ width: '450px' }" header="Detalle del Servicio" [modal]="true">

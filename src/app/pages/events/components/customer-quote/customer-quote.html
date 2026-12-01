@@ -7,5 +7,5 @@
             </ng-template>
         </p-toolbar>
     }
-    <app-table [parentId]="''" [tableSettings]="tableSettings" [title]="'Administrar Cotizaciones'" [data]="quotes()" [hideActions]="eventService.isEventCompleted$()" />
+    <app-table [settings]="tableSettings" [title]="'Administrar Cotizaciones'" [data]="quotes()" [hideActions]="eventService.isEventCompleted$()" />
 </div>

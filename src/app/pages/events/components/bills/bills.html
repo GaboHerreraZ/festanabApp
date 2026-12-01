@@ -7,7 +7,7 @@
             </ng-template>
         </p-toolbar>
     }
-    <app-table [parentId]="''" [tableSettings]="tableSettings" [footerValues]="footerValues()" [title]="'Administrar Gastos'" [data]="bills()" [hideActions]="eventService.isEventCompleted$()" />
+    <app-table [settings]="tableSettings" [footer]="footerValues()" [title]="'Administrar Gastos'" [data]="bills()" [hideActions]="eventService.isEventCompleted$()" />
 </div>
 
 <p-dialog [(visible)]="billDialog" [style]="{ width: '450px' }" header="Detalle del Gasto" [modal]="true">

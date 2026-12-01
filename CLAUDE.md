@@ -115,11 +115,17 @@ the `SKIP_LOADING` `HttpContextToken` from `core/http/skip-loading.ts`) for back
 
 ### Shared table
 
-Most list screens render `<app-table>` (`src/app/shared/components/table/table.ts`, class `Table`)
-configured by a single `TableSettings` object (`core/models/table-setting.ts`): `columns`, `header`
-(with per-column `pipe: 'price' | 'date' | 'time'` and `type`), `actions` (icon + callback + optional
-`hide` predicate), `globalFiltes` (sic — the typo is the API) and optional `footerValues` totals. Prefer
-it for new list screens. `inventory` and `employee-hours-record` are the two holdouts using a raw `p-table`.
+Every list screen renders `<app-table>` (`src/app/shared/components/table/table.ts`, generic class
+`Table<T>`, OnPush, signal inputs) configured by one `TableSettings<T>` (`core/models/table-setting.ts`):
+`columns` (`field: keyof T`, `title`, `width`, `format: 'cop' | 'date' | 'shortDate' | 'time' | 'decimal'`,
+`type: 'boolean' | 'tag'`, `sortable`, optional `value(row)` for computed cells), `actions`
+(`action(row, { parentId })`, optional `hide(row)`), `tag` (severity/label for tag columns),
+`globalFilters`, `recordLabel`, `paginator`, `minWidth`, `emptyMessage`. Inputs: `settings`, `data`,
+`title`, `parentId`, `footer` (a `TableFooter<T>`: values keyed by field, built with `sumColumns()`),
+`hideActions`, `serverSearch` (emit `search` instead of filtering locally). Row identity is `_id`.
+The hours and services tables shared by liquidación and the employee billing page come from the
+factories in `shared/table-settings/`. There are no raw `p-table` usages left; add new lists through
+`TableSettings<T>`, not markup.
 
 ### Cross-component refresh patterns
 

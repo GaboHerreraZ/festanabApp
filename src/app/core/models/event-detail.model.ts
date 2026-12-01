@@ -1,4 +1,4 @@
-import { FooterValues } from './table-setting';
+import { TableFooter } from './table-setting';
 
 export interface EventDetail {
     _id: string;
@@ -11,7 +11,7 @@ export interface Section {
     name: string;
     type: string;
     items: Item[];
-    footer?: FooterValues;
+    footer?: TableFooter<Item>;
     description: string;
 }
 

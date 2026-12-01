@@ -1,96 +1,108 @@
+@let s = settings();
+@let footerRow = footer();
+
 <p-table
     #dt
-    [value]="data"
+    [value]="data()"
     [rows]="10"
-    [columns]="tableSettings.columns"
-    [paginator]="true"
-    [globalFilterFields]="tableSettings.globalFiltes"
-    [tableStyle]="{ 'min-width': '75rem' }"
+    [paginator]="s.paginator ?? true"
+    [globalFilterFields]="globalFilters()"
+    [tableStyle]="tableStyle()"
     [rowHover]="true"
-    dataKey="id"
-    currentPageReportTemplate="Mostrando {first} hasta {last} de {totalRecords} registros"
+    dataKey="_id"
+    [currentPageReportTemplate]="pageReport()"
     [showCurrentPageReport]="true"
     [rowsPerPageOptions]="[10, 20, 30]"
 >
-    <ng-template #caption>
-        <div class="flex md:flex-row flex-col items-center justify-between">
-            <h5 class="m-0">{{ title }}</h5>
-            @if (tableSettings.globalFiltes.length) {
-                <p-iconfield>
-                    <p-inputicon styleClass="pi pi-search" />
-                    <input pInputText type="text" (input)="onGlobalFilter(dt, $event)" placeholder="Buscar..." />
-                </p-iconfield>
-            }
-        </div>
-    </ng-template>
+    @if (showCaption()) {
+        <ng-template #caption>
+            <div class="flex md:flex-row flex-col items-center justify-between">
+                <h5 class="m-0">{{ title() }}</h5>
+                @if (globalFilters().length) {
+                    <p-iconfield>
+                        <p-inputicon styleClass="pi pi-search" />
+                        <input pInputText type="text" (input)="onGlobalFilter(dt, $event)" placeholder="Buscar..." />
+                    </p-iconfield>
+                }
+            </div>
+        </ng-template>
+    }
+
     <ng-template #header>
         <tr>
-            @if (tableSettings.actions.length && !hideActions) {
+            @if (showActions()) {
                 <th style="min-width: 8rem"></th>
             }
-            @for (header of tableSettings.header; track header.id) {
-                <th pSortableColumn="{{ header.id }}" [style.minWidth]="header.size">
-                    {{ header.title }}
-                    <p-sortIcon field="{{ header.id }}" />
-                </th>
+            @for (col of s.columns; track $index) {
+                @if (col.sortable === false) {
+                    <th [style.minWidth]="col.width">{{ col.title }}</th>
+                } @else {
+                    <th [pSortableColumn]="col.field" [style.minWidth]="col.width">
+                        {{ col.title }}
+                        <p-sortIcon [field]="col.field" />
+                    </th>
+                }
             }
         </tr>
     </ng-template>
-    <ng-template #body let-item>
+
+    <ng-template #body let-row>
         <tr>
-            @if (tableSettings.actions.length && !hideActions) {
+            @if (showActions()) {
                 <td style="min-width: 12rem">
-                    @if (!item['disabled']) {
-                        @for (action of tableSettings.actions; track action.id) {
-                            @if (!action.hide || !action.hide(item)) {
-                                <p-button
-                                    [icon]="action.icon"
-                                    class="mr-2"
-                                    [rounded]="true"
-                                    [outlined]="true"
-                                    [severity]="action.severity || null"
-                                    [pTooltip]="action.tooltip || ''"
-                                    tooltipPosition="top"
-                                    (click)="action.action({ sectionId: parentId, item })"
-                                />
-                            }
+                    @for (action of actions(); track action.id) {
+                        @if (!action.hide || !action.hide(row)) {
+                            <p-button
+                                [icon]="action.icon"
+                                class="mr-2"
+                                [rounded]="true"
+                                [outlined]="true"
+                                [severity]="action.severity || null"
+                                [pTooltip]="action.tooltip || ''"
+                                tooltipPosition="top"
+                                (click)="action.action(row, { parentId: parentId() })"
+                            />
                         }
                     }
                 </td>
             }
-            @for (header of tableSettings.header; track header.id) {
-                @if (!header.pipe && !header.type) {
-                    <td [style.minWidth]="header.size">{{ item[header.id] }}</td>
-                }
-                @if (header.pipe === 'price' && !header.type) {
-                    <td [style.minWidth]="header.size">{{ item[header.id] | cop }}</td>
-                }
-                @if (header.pipe === 'date' && !header.type) {
-                    <td [style.minWidth]="header.size">{{ item[header.id] | longDate }}</td>
-                }
-                @if (header.type === 'boolean') {
-                    <td [style.minWidth]="header.size">
-                        <p-checkbox [ngModel]="item[header.id]" [binary]="true" disabled="true" variant="filled" />
-                    </td>
-                }
-                @if (header.pipe === 'time' && !header.type) {
-                    <td [style.minWidth]="header.size">{{ item[header.id] | date: 'h:mm a' }}</td>
-                }
-                @if (!header.pipe && header.type === 'tag') {
-                    <td [style.minWidth]="header.size">
-                        <p-tag [value]="getSeverityLabel(item)" [severity]="getSeverity(item)" />
-                    </td>
-                }
+            @for (col of s.columns; track $index) {
+                <td [style.minWidth]="col.width">
+                    @switch (col.type) {
+                        @case ('boolean') {
+                            <p-checkbox [ngModel]="row[col.field]" [binary]="true" [disabled]="true" variant="filled" />
+                        }
+                        @case ('tag') {
+                            @if (s.tag) {
+                                <p-tag [value]="s.tag.label(row)" [severity]="s.tag.severity(row)" />
+                            }
+                        }
+                        @default {
+                            {{ (col.value ? col.value(row) : row[col.field]) | tableFormat: col.format }}
+                        }
+                    }
+                </td>
             }
         </tr>
     </ng-template>
-    @if (tableSettings.includesTotal && footerValues) {
+
+    @if (footerRow) {
         <ng-template #footer>
             <tr>
-                <td [attr.colspan]="hideActions && tableSettings.actions.length ? +footerValues.size - 1 : footerValues.size" class="text-right font-bold p-3 pb-0">Total</td>
-                @for (row of footerValues.values; track row.id) {
-                    <td class="font-bold p-3 pb-0">{{ row.id.includes('empty') ? '' : row.pipe === 'number' ? row.value : (row.value | cop) }}</td>
+                @if (showActions()) {
+                    <td class="font-bold p-3 pb-0">Total</td>
                 }
+                @for (col of s.columns; track $index) {
+                    <td class="font-bold p-3 pb-0">{{ footerRow[col.field] | tableFormat: col.format }}</td>
+                }
+            </tr>
+        </ng-template>
+    }
+
+    @if (s.emptyMessage) {
+        <ng-template #emptymessage>
+            <tr>
+                <td [attr.colspan]="columnCount()" class="text-center text-gray-500 py-4">{{ s.emptyMessage }}</td>
             </tr>
         </ng-template>
     }

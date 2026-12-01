@@ -5,7 +5,7 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { ToolbarModule } from 'primeng/toolbar';
-import { FooterValues, TableSettings } from '../../../../core/models/table-setting';
+import { sumColumns, TableFooter, TableSettings } from '@core/models/table-setting';
 import { Bill } from '../../../../core/models/bill';
 import { ActivatedRoute } from '@angular/router';
 import { Table } from '../../../../shared/components/table/table';
@@ -37,21 +37,7 @@ export class Bills implements OnInit {
         conciliation: false
     } as Bill;
 
-    footerValues: Signal<FooterValues> = computed(() => {
-        const footer: FooterValues = {} as FooterValues;
-        const total = this.bills().reduce((acc, bill) => acc + (bill.value || 0), 0);
-        footer.size = '3';
-        footer.values = [
-            { id: 'total', value: total, pipe: 'price' },
-            { id: 'empty1', value: 0, pipe: 'number' },
-            { id: 'empty2', value: 0, pipe: 'number' },
-            { id: 'empty3', value: 0, pipe: 'number' },
-            { id: 'empty4', value: 0, pipe: 'number' },
-            { id: 'empty5', value: 0, pipe: 'number' },
-            { id: 'empty6', value: 0, pipe: 'number' }
-        ];
-        return footer;
-    });
+    footerValues: Signal<TableFooter<Bill>> = computed(() => sumColumns(this.bills(), ['value']));
 
     paymentTypes = [
         {
@@ -98,80 +84,63 @@ export class Bills implements OnInit {
         }
     ];
 
-    tableSettings: TableSettings = {
-        includesTotal: true,
+    tableSettings: TableSettings<Bill> = {
+        globalFilters: ['name', 'observations', 'paymentType', 'paymentCompany'],
         columns: [
-            { field: 'date', header: 'Fecha' },
-            { field: 'name', header: 'Concepto' },
-            { field: 'value', header: 'Valor' },
-            { field: 'paymentType', header: 'Tipo de Pago' },
-            { field: 'paymentCompany', header: 'Medio de Pago' },
-            { field: 'observations', header: 'Observaciones' },
-            { field: 'conciliation', header: 'Conciliación' },
-            { field: 'billType', header: 'Tipo de Gasto' }
-        ],
-        globalFiltes: ['name', 'observations', 'paymentType', 'paymentCompany'],
-        header: [
             {
-                pipe: 'date',
-                id: 'date',
+                format: 'date',
+                field: 'date',
                 title: 'Fecha',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: null,
-                id: 'name',
+                field: 'name',
                 title: 'Concepto',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: 'price',
-                id: 'value',
+                format: 'cop',
+                field: 'value',
                 title: 'Valor',
-                size: '10rem'
+                width: '10rem'
             },
             {
-                pipe: null,
-                id: 'paymentType',
+                field: 'paymentType',
                 title: 'Tipo de Pago',
-                size: '12rem'
+                width: '12rem'
             },
             {
-                pipe: null,
-                id: 'paymentCompany',
+                field: 'paymentCompany',
                 title: 'Medio de Pago',
-                size: '12rem'
+                width: '12rem'
             },
             {
-                pipe: null,
-                id: 'observations',
+                field: 'observations',
                 title: 'Observaciones',
-                size: '20rem'
+                width: '20rem'
             },
             {
-                pipe: null,
-                id: 'conciliation',
+                field: 'conciliation',
                 title: 'Conciliación',
-                size: '10rem',
+                width: '10rem',
                 type: 'boolean'
             },
             {
-                pipe: null,
-                id: 'billType',
+                field: 'billType',
                 title: 'Tipo de Gasto',
-                size: '10rem'
+                width: '10rem'
             }
         ],
         actions: [
             {
                 id: 'edit',
                 icon: 'pi pi-pencil',
-                action: (rowData: any) => this.openNew(rowData.item)
+                action: (row) => this.openNew(row)
             },
             {
                 id: 'delete',
                 icon: 'pi pi-trash',
-                action: (rowData: any) => this.deleteItem(rowData.item)
+                action: (row) => this.deleteItem(row)
             }
         ]
     };

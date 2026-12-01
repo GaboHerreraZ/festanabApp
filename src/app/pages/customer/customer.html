@@ -7,7 +7,7 @@
             <p-button label="Agregar Cliente" icon="pi pi-plus" severity="secondary" class="mr-2" (onClick)="openNew()" />
         </ng-template>
     </p-toolbar>
-    <app-table [parentId]="''" [tableSettings]="tableSettings" [title]="'Administrar Clientes'" [data]="lCustomers" />
+    <app-table [settings]="tableSettings" [title]="'Administrar Clientes'" [data]="lCustomers" />
 </div>
 
 <p-dialog [(visible)]="customerDialog" [style]="{ width: '450px' }" header="Detalle del Cliente" [modal]="true">

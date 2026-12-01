@@ -4,12 +4,9 @@ import { AbstractControl, FormBuilder, FormGroup, FormsModule, ReactiveFormsModu
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { AccordionModule } from 'primeng/accordion';
-import { TableModule } from 'primeng/table';
-import { TagModule } from 'primeng/tag';
 import { ToastModule } from 'primeng/toast';
 import { DialogModule } from 'primeng/dialog';
 import { DatePickerModule } from 'primeng/datepicker';
-import { TooltipModule } from 'primeng/tooltip';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { Subject, takeUntil } from 'rxjs';
 import { apiErrorMessage } from '../../core/http/api-error';
@@ -19,11 +16,13 @@ import { IEmployeeEvent, IEmployeeEventHour } from '../../core/models/hour';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
 import { LongDatePipe } from '@shared/pipes/long-date.pipe';
+import { Table } from '@shared/components/table/table';
+import { TableSettings } from '@core/models/table-setting';
 
 @Component({
     selector: 'app-employee-hours-record',
     standalone: true,
-    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, AccordionModule, TableModule, TagModule, ToastModule, DialogModule, DatePickerModule, TooltipModule, ConfirmDialogModule, LongDatePipe],
+    imports: [CommonModule, FormsModule, ReactiveFormsModule, ButtonModule, InputTextModule, AccordionModule, ToastModule, DialogModule, DatePickerModule, ConfirmDialogModule, LongDatePipe, Table],
     templateUrl: './employee-hours-record.html'
 })
 export class EmployeeHoursRecord implements OnDestroy {
@@ -39,6 +38,26 @@ export class EmployeeHoursRecord implements OnDestroy {
     events = signal<IEmployeeEvent[]>([]);
     employeeName = signal<string>('');
     employeeId = signal<string>('');
+
+    /** Rows of one event's hours; the event itself travels as the table's parentId. */
+    readonly hoursTable: TableSettings<IEmployeeEventHour> = {
+        paginator: false,
+        minWidth: '40rem',
+        emptyMessage: 'No hay horas registradas en este evento.',
+        columns: [
+            { field: 'startTime', title: 'Fecha', format: 'shortDate' },
+            { field: 'startTime', title: 'Hora Inicio', format: 'time' },
+            { field: 'endTime', title: 'Hora Fin', format: 'time' },
+            { field: 'startTime', title: 'Horas', format: 'decimal', sortable: false, value: (h) => this.diffHours(h.startTime, h.endTime) },
+            { field: 'approved', title: 'Estado', type: 'tag', sortable: false },
+            { field: 'observations', title: 'Observaciones', sortable: false, value: (h) => h.observations || '—' }
+        ],
+        tag: { severity: (h) => this.getHourSeverity(h), label: (h) => this.getHourLabel(h) },
+        actions: [
+            { id: 'edit', icon: 'pi pi-pencil', severity: 'secondary', tooltip: 'Editar horas', hide: (h) => !this.canEdit(h), action: (h, ctx) => this.openEdit(this.findEvent(ctx.parentId), h) },
+            { id: 'delete', icon: 'pi pi-trash', severity: 'danger', tooltip: 'Eliminar', hide: (h) => !this.canDelete(h), action: (h) => this.deleteHour(h) }
+        ]
+    };
 
     hourDialog = false;
     dialogTitle = 'Agregar Horas';
@@ -116,6 +135,12 @@ export class EmployeeHoursRecord implements OnDestroy {
         this.dialogTitle = 'Agregar Horas';
         this.resetForm(ev);
         this.hourDialog = true;
+    }
+
+    private findEvent(eventId: string | undefined): IEmployeeEvent {
+        const ev = this.events().find((e) => e.eventId === eventId);
+        if (!ev) throw new Error(`Evento ${eventId} no está en la lista cargada`);
+        return ev;
     }
 
     openEdit(ev: IEmployeeEvent, hour: IEmployeeEventHour) {

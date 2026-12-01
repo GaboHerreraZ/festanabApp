@@ -9,6 +9,7 @@ export interface CustomerQuote {
     date: string; // ISO date string
     time: string | null;
     __v: number;
+    createdAt: string;
     totalRentalPrice: number;
     totalCostPrice: number;
     totalBillValue: number;

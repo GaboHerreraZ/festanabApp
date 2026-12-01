@@ -33,44 +33,36 @@ export class Services implements OnDestroy {
     settingService = inject(SettingService);
     private readonly notify = inject(NotificationService);
     form!: FormGroup;
-    tableSettings: TableSettings = {
-        includesTotal: true,
+    tableSettings: TableSettings<IService> = {
+        globalFilters: ['service'],
         columns: [
-            { field: 'service', header: 'Servicio' },
-            { field: 'price', header: 'Precio' },
-            { field: 'description', header: 'Descripción' }
-        ],
-        globalFiltes: ['service'],
-        header: [
             {
-                pipe: null,
-                id: 'service',
+                field: 'service',
                 title: 'Servicio',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: 'price',
-                id: 'price',
+                format: 'cop',
+                field: 'price',
                 title: 'Precio',
-                size: '8rem'
+                width: '8rem'
             },
             {
-                pipe: null,
-                id: 'description',
+                field: 'description',
                 title: 'Descripción',
-                size: '16rem'
+                width: '16rem'
             }
         ],
         actions: [
             {
                 id: 'edit',
                 icon: 'pi pi-pencil',
-                action: (row: any) => this.editService(row)
+                action: (row) => this.editService(row)
             },
             {
                 id: 'delete',
                 icon: 'pi pi-trash',
-                action: (rowData: any) => this.deleteService(rowData.item)
+                action: (row) => this.deleteService(row)
             }
         ]
     };
@@ -122,10 +114,9 @@ export class Services implements OnDestroy {
         this.form.reset();
     }
 
-    editService(service: any) {
+    editService(service: IService) {
         this.serviceDialog = true;
-        const { item } = service;
-        this.form.patchValue({ ...item });
+        this.form.patchValue({ ...service });
     }
 
     private deleteService(service: IService) {

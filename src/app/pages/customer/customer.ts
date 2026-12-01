@@ -39,37 +39,30 @@ export class Customer implements OnDestroy {
     );
     customers = toSignal(this.customerList$, { initialValue: [] });
     customerDialog: boolean = false;
-    tableSettings: TableSettings = {
-        includesTotal: true,
+    tableSettings: TableSettings<ICustomer> = {
+        globalFilters: ['name', 'nit'],
         columns: [
-            { field: 'name', header: 'Nombre' },
-            { field: 'nit', header: 'Cédula / Nit' }
-        ],
-        globalFiltes: ['name', 'nit'],
-        header: [
             {
-                pipe: null,
-                id: 'name',
+                field: 'name',
                 title: 'Nombre',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: null,
-                id: 'nit',
+                field: 'nit',
                 title: 'Cédula / Nit',
-                size: '16rem'
+                width: '16rem'
             }
         ],
         actions: [
             {
                 id: 'edit',
                 icon: 'pi pi-pencil',
-                action: (row: any) => this.openNew(row)
+                action: (row) => this.openNew(row)
             },
             {
                 id: 'delete',
                 icon: 'pi pi-trash',
-                action: (rowData: any) => this.deleteCustomer(rowData.item)
+                action: (row) => this.deleteCustomer(row)
             }
         ]
     };
@@ -85,9 +78,9 @@ export class Customer implements OnDestroy {
         this.destroy$.complete();
     }
 
-    openNew(row: any = null) {
-        if (row) {
-            const { name, nit, _id } = row.item;
+    openNew(customer: ICustomer | null = null) {
+        if (customer) {
+            const { name, nit, _id } = customer;
             this.form.setValue({ _id, name, nit });
         } else {
             this.form.reset({ _id: '', name: '', nit: '' });

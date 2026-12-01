@@ -23,13 +23,13 @@
             </p-toolbar>
         }
         <textarea rows="5" cols="30" class="w-full" pTextarea [(ngModel)]="section.description" [readOnly]="eventService.isEventCompleted$()"></textarea>
-        <app-table [parentId]="section._id" [tableSettings]="tableSettings" [footerValues]="section.footer" [title]="'Administrar'" [data]="section.items" [hideActions]="eventService.isEventCompleted$()" />
+        <app-table [parentId]="section._id" [settings]="tableSettings" [footer]="section.footer" [title]="'Administrar'" [data]="section.items" [hideActions]="eventService.isEventCompleted$()" />
     </div>
 }
 @for (section of adminSections(); track section._id) {
     <div class="mt-5 card">
         <div class="font-semibold text-xl mb-4">{{ section.name }}</div>
-        <app-table [parentId]="section._id" [tableSettings]="tableAdminSettings" [footerValues]="section.footer" [title]="'Administrar'" [data]="section.items" [hideActions]="eventService.isEventCompleted$()" />
+        <app-table [parentId]="section._id" [settings]="tableAdminSettings" [footer]="section.footer" [title]="'Administrar'" [data]="section.items" [hideActions]="eventService.isEventCompleted$()" />
     </div>
 }
 

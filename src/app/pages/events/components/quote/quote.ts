@@ -13,7 +13,7 @@ import { EventsService } from '../../events.service';
 import { ActivatedRoute } from '@angular/router';
 import { EventDetail, Item, Section } from '../../../../core/models/event-detail.model';
 import { Table } from '../../../../shared/components/table/table';
-import { FooterValues, TableSettings } from '../../../../core/models/table-setting';
+import { sumColumns, TableFooter, TableSettings, TagSeverity } from '@core/models/table-setting';
 import { AutoCompleteCompleteEvent, AutoCompleteModule, AutoCompleteSelectEvent } from 'primeng/autocomplete';
 import { InventoryService } from '../../../inventory/inventory.service';
 import { Product } from '../../../../core/models/product';
@@ -85,104 +85,70 @@ export class Quote implements OnInit {
         done: false
     };
 
-    tableSettings: TableSettings = {
-        includesTotal: true,
+    tableSettings: TableSettings<Item> = {
+        globalFilters: ['name', 'description'],
         columns: [
-            { field: 'quantity', header: 'Cantidad' },
-            { field: 'name', header: 'Nombre' },
-            { field: 'done', header: 'Estado' },
-            { field: 'costPrice', header: 'Valor Costo' },
-            { field: 'rentalPrice', header: 'Valor Alquiler' },
-            { field: 'owner', header: 'Propietario' }
-        ],
-        globalFiltes: ['name', 'description'],
-        header: [
             {
-                pipe: null,
-                id: 'quantity',
+                field: 'quantity',
                 title: 'Cantidad',
-                size: '5rem'
+                width: '5rem'
             },
             {
-                pipe: null,
-                id: 'name',
+                field: 'name',
                 title: 'Nombre',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: null,
-                id: 'done',
+                field: 'done',
                 title: 'Estado',
-                size: '10rem',
+                width: '10rem',
                 type: 'tag'
             },
 
             {
-                pipe: 'price',
-                id: 'costPrice',
+                format: 'cop',
+                field: 'costPrice',
                 title: 'Valor Costo',
-                size: '10rem'
+                width: '10rem'
             },
             {
-                pipe: 'price',
-                id: 'rentalPrice',
+                format: 'cop',
+                field: 'rentalPrice',
                 title: 'Valor Alquiler',
-                size: '10rem'
+                width: '10rem'
             },
 
             {
-                pipe: null,
-                id: 'owner',
+                field: 'owner',
                 title: 'Propietario',
-                size: '10rem'
+                width: '10rem'
             }
         ],
         actions: [
             {
                 id: 'edit',
                 icon: 'pi pi-pencil',
-                action: (rowData: any) => this.openNew(rowData.sectionId, rowData.item)
+                action: (row, ctx) => this.openNew(ctx.parentId!, row)
             },
             {
                 id: 'delete',
                 icon: 'pi pi-trash',
-                action: (rowData: any) => this.deleteItem(rowData.sectionId, rowData.item)
+                action: (row, ctx) => this.deleteItem(ctx.parentId!, row)
             }
         ],
-        events: {
-            getSeverity: (rowData: any) => this.getSeverity(rowData),
-            getSeverityLabel: (rowData: any) => this.getSeverityLabel(rowData)
+        tag: {
+            severity: (row) => this.getSeverity(row),
+            label: (row) => this.getSeverityLabel(row)
         }
     };
 
-    tableAdminSettings: TableSettings = {
-        includesTotal: true,
+    tableAdminSettings: TableSettings<Item> = {
+        globalFilters: ['name', 'description'],
         columns: [
-            { field: 'name', header: 'Descripción' },
-            { field: 'rentalPrice', header: 'Valor' }
+            { field: 'name', title: 'Descripción', width: '16rem' },
+            { field: 'rentalPrice', title: 'Valor', width: '10rem', format: 'cop' }
         ],
-        globalFiltes: ['name', 'description'],
-        header: [
-            {
-                pipe: null,
-                id: 'name',
-                title: 'Descripción',
-                size: '16rem'
-            },
-            {
-                pipe: 'price',
-                id: 'rentalPrice',
-                title: 'Valor',
-                size: '10rem'
-            }
-        ],
-        actions: [
-            {
-                id: 'edit',
-                icon: 'pi pi-pencil',
-                action: (rowData: any) => this.openNew(rowData.sectionId, rowData.item, true)
-            }
-        ]
+        actions: [{ id: 'edit', icon: 'pi pi-pencil', action: (row, ctx) => this.openNew(ctx.parentId!, row, true) }]
     };
 
     constructor() {
@@ -234,11 +200,11 @@ export class Quote implements OnInit {
         });
     }
 
-    getSeverity(item: any) {
+    getSeverity(item: Item): TagSeverity {
         return item?.done ? 'success' : 'danger';
     }
 
-    getSeverityLabel(item: any) {
+    getSeverityLabel(item: Item): string {
         return item?.done ? 'Completado' : 'Pendiente';
     }
 
@@ -470,22 +436,8 @@ export class Quote implements OnInit {
         return this.inventoryService.getItemInventoryByName(term);
     }
 
-    private getFooterValues(items: Item[], type: string): FooterValues {
-        const footer: FooterValues = {} as FooterValues;
-        const isAdmin = type === 'admin';
-        const totalRentalPrice = items.reduce((acc, item) => acc + item.rentalPrice, 0);
-        const totalCostPrice = items.reduce((acc, item) => acc + item.costPrice, 0);
-        footer.size = isAdmin ? '2' : '5';
-        footer.values = [{ id: 'rentalPrice', value: totalRentalPrice, pipe: 'price' }];
-
-        if (!isAdmin) {
-            footer.values.push({ id: 'costPrice', value: totalCostPrice, pipe: 'price' }, { id: 'empty2', value: 0, pipe: 'number' }, { id: 'empty3', value: 0, pipe: 'number' });
-        }
-
-        if (isAdmin) {
-            footer.values.push({ id: 'empty2', value: totalCostPrice, pipe: 'price' });
-        }
-
-        return footer;
+    /** Admin (AIU) sections only carry a rental total; client sections also total the cost. */
+    private getFooterValues(items: Item[], type: string): TableFooter<Item> {
+        return sumColumns(items, type === 'admin' ? ['rentalPrice'] : ['rentalPrice', 'costPrice']);
     }
 }

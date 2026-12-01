@@ -100,83 +100,68 @@ export class Events {
 
     router = inject(Router);
 
-    tableSettings: TableSettings = {
-        includesTotal: true,
+    tableSettings: TableSettings<EventFesta> = {
+        globalFilters: ['owner', 'nit'],
         columns: [
-            { field: 'status', header: 'Estado' },
-            { field: 'name', header: 'Nombre' },
-            { field: 'nit', header: 'Cédula / Nit' },
-            { field: 'description', header: 'Tipo de Evento' },
-            { field: 'location', header: 'Ubicación' },
-            { field: 'date', header: 'Fecha Evento' },
-            { field: 'time', header: 'Hora Evento' }
-        ],
-        globalFiltes: ['name', 'nit'],
-        header: [
             {
-                pipe: null,
-                id: 'status',
+                field: 'status',
                 title: 'Estado',
-                size: '10rem',
+                width: '10rem',
                 type: 'tag'
             },
             {
-                pipe: null,
-                id: 'owner',
+                field: 'owner',
                 title: 'Nombre',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: null,
-                id: 'nit',
+                field: 'nit',
                 title: 'Cédula / Nit',
-                size: '10rem'
+                width: '10rem'
             },
             {
-                pipe: null,
-                id: 'description',
+                field: 'description',
                 title: 'Tipo de Evento',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: null,
-                id: 'location',
+                field: 'location',
                 title: 'Ubicación',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: 'date',
-                id: 'date',
+                format: 'date',
+                field: 'date',
                 title: 'Fecha Evento',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: 'time',
-                id: 'time',
+                format: 'time',
+                field: 'time',
                 title: 'Hora Evento',
-                size: '10rem'
+                width: '10rem'
             }
         ],
         actions: [
             {
                 id: 'edit',
                 icon: 'pi pi-pencil',
-                action: (row: any) => this.editEvent(row.item)
+                action: (row) => this.editEvent(row)
             },
             {
                 id: 'detail',
                 icon: 'pi pi-pen-to-square',
-                action: (rowData: any) => this.goEventDetail(rowData.item)
+                action: (row) => this.goEventDetail(row)
             },
             {
                 id: 'clone',
                 icon: 'pi pi-clone',
-                action: (rowData: any) => this.clone(rowData.item)
+                action: (row) => this.clone(row)
             }
         ],
-        events: {
-            getSeverity: (rowData: any) => eventStatusSeverity(rowData?.status),
-            getSeverityLabel: (rowData: any) => eventStatusLabel(rowData?.status)
+        tag: {
+            severity: (row) => eventStatusSeverity(row?.status),
+            label: (row) => eventStatusLabel(row?.status)
         }
     };
 

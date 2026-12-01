@@ -32,28 +32,25 @@ export class Module implements OnDestroy {
     settingService = inject(SettingService);
     private readonly notify = inject(NotificationService);
     form!: FormGroup;
-    tableSettings: TableSettings = {
-        includesTotal: true,
-        columns: [{ field: 'module', header: 'Módulo' }],
-        globalFiltes: ['module'],
-        header: [
+    tableSettings: TableSettings<IModule> = {
+        globalFilters: ['module'],
+        columns: [
             {
-                pipe: null,
-                id: 'module',
+                field: 'module',
                 title: 'Módulo',
-                size: '16rem'
+                width: '16rem'
             }
         ],
         actions: [
             {
                 id: 'edit',
                 icon: 'pi pi-pencil',
-                action: (row: any) => this.editModule(row)
+                action: (row) => this.editModule(row)
             },
             {
                 id: 'delete',
                 icon: 'pi pi-trash',
-                action: (rowData: any) => this.deleteModule(rowData.item)
+                action: (row) => this.deleteModule(row)
             }
         ]
     };
@@ -105,10 +102,9 @@ export class Module implements OnDestroy {
         this.form.reset();
     }
 
-    editModule(module: any) {
+    editModule(module: IModule) {
         this.moduleDialog = true;
-        const { item } = module;
-        this.form.patchValue({ ...item });
+        this.form.patchValue({ ...module });
     }
 
     private deleteModule(module: IModule) {

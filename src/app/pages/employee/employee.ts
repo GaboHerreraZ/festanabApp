@@ -49,44 +49,36 @@ export class Employee implements OnInit, OnDestroy {
     );
     employeesList = toSignal(this.employeesList$, { initialValue: [] });
 
-    tableSettings: TableSettings = {
-        includesTotal: true,
+    tableSettings: TableSettings<IEmployee> = {
+        globalFilters: ['name', 'cc', 'hourPrice'],
         columns: [
-            { field: 'name', header: 'Nombre' },
-            { field: 'cc', header: 'Cédula / Nit' },
-            { field: 'hourPrice', header: 'Precio Hora' }
-        ],
-        globalFiltes: ['name', 'cc', 'hourPrice'],
-        header: [
             {
-                pipe: null,
-                id: 'name',
+                field: 'name',
                 title: 'Nombre',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: null,
-                id: 'cc',
+                field: 'cc',
                 title: 'Cédula',
-                size: '16rem'
+                width: '16rem'
             },
             {
-                pipe: 'price',
-                id: 'hourPrice',
+                format: 'cop',
+                field: 'hourPrice',
                 title: 'Precio Hora',
-                size: '16rem'
+                width: '16rem'
             }
         ],
         actions: [
             {
                 id: 'edit',
                 icon: 'pi pi-pencil',
-                action: (row: any) => this.editEmployee(row)
+                action: (row) => this.editEmployee(row)
             },
             {
                 id: 'delete',
                 icon: 'pi pi-trash',
-                action: (rowData: any) => this.deleteEmployee(rowData.item)
+                action: (row) => this.deleteEmployee(row)
             }
         ]
     };
@@ -138,12 +130,9 @@ export class Employee implements OnInit, OnDestroy {
         this.employeeDialog = true;
     }
 
-    editEmployee(employee: any) {
-        if (employee) {
-            const { name, cc, hourPrice, _id } = employee.item;
-            this.form.setValue({ _id, name, cc, hourPrice });
-        }
-
+    editEmployee(employee: IEmployee) {
+        const { name, cc, hourPrice, _id } = employee;
+        this.form.setValue({ _id, name, cc, hourPrice });
         this.employeeDialog = true;
     }
 

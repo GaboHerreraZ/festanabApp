@@ -40,7 +40,7 @@
         <!-- HORAS -->
         <p-panel header="Horas Trabajadas" [toggleable]="true" class="text-2xl font-bold w-full">
             <div class="text-base mt-4">
-                <app-table [parentId]="''" [tableSettings]="tableSettingsHours" [title]="'Registro de Horas'" [data]="billingEmployeeData.hours" />
+                <app-table [settings]="tableSettingsHours" [title]="'Registro de Horas'" [data]="billingEmployeeData.hours" />
             </div>
         </p-panel>
 
@@ -48,7 +48,7 @@
         @if (billingEmployeeData.services && billingEmployeeData.services.length > 0) {
             <p-panel header="Servicios Prestados" [toggleable]="true" class="text-2xl font-bold w-full">
                 <div class="text-base mt-4">
-                    <app-table [parentId]="''" [tableSettings]="tableSettingsServices" [title]="'Registro de Servicios'" [data]="billingEmployeeData.services" />
+                    <app-table [settings]="tableSettingsServices" [title]="'Registro de Servicios'" [data]="billingEmployeeData.services" />
                 </div>
             </p-panel>
         }

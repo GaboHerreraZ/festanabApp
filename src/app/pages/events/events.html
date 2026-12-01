@@ -9,7 +9,7 @@
             <p-button label="Limpiar filtros" icon="pi pi-filter-slash" severity="contrast" [outlined]="true" (onClick)="clearFilters()" />
         </ng-template>
     </p-toolbar>
-    <app-table [parentId]="''" [tableSettings]="tableSettings" [title]="'Administrar Eventos'" [data]="lEvents" (search)="onSearch($event)" />
+    <app-table [settings]="tableSettings" [title]="'Administrar Eventos'" [data]="lEvents" [serverSearch]="true" (search)="onSearch($event)" />
 </div>
 
 <p-dialog [(visible)]="eventDialog" [style]="{ width: '450px' }" header="Detalle del Evento" [modal]="true">

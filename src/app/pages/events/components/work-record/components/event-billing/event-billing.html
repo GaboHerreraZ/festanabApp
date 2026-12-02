@@ -1,84 +1,92 @@
 @let lEventBilling = eventBilling()?.event;
 
-<p-accordion>
-    @for (tab of lEventBilling?.billing; track tab._id) {
-        <p-accordion-panel [value]="tab._id">
-            <p-accordion-header>
-                <ng-template #toggleicon let-active="active">
-                    <app-accordion-toggle-icon [active]="active" />
-                </ng-template>
+<div class="card">
+    <div class="font-semibold text-xl mb-4">Liquidación</div>
 
-                <div class="flex justify-between gap-2 w-full">
-                    <span class="font-bold whitespace-nowrap">{{ tab.employee }}</span>
-
-                    <div class="flex mr-4">
-                        <p-button
-                            icon="pi pi-paperclip"
-                            (click)="openReceiptDialog(tab); $event.stopPropagation()"
-                            class="mr-2"
-                            [severity]="tab.paymentReceipt ? 'info' : 'secondary'"
-                            [pTooltip]="tab.paymentReceipt ? 'Comprobante Adjunto - Reemplazar' : 'Adjuntar Comprobante de Pago'"
-                            tooltipPosition="top"
-                        />
-                        <p-button icon="pi pi-eye" (click)="seeBilling(tab); $event.stopPropagation()" class="mr-2" pTooltip="Ver Liquidación" tooltipPosition="top" severity="secondary" />
-                        <p-button icon="pi pi-share-alt" (click)="copyBillingLink(tab); $event.stopPropagation()" severity="success" pTooltip="Copiar Link Liquidación" tooltipPosition="top" />
-                    </div>
-                </div>
-            </p-accordion-header>
-            <p-accordion-content>
-                <div class="billing-content">
-                    <div class="mt-2">
-                        <span class="block font-bold">Cédula</span>
-                        <span class="block text-lg">{{ tab.cc }}</span>
-                    </div>
-
-                    <div class="mt-2">
-                        <span class="block font-bold">Total Horas</span>
-                        <span class="block text-lg">{{ tab.totalHours | cop }}</span>
-                    </div>
-
-                    <div class="mt-2">
-                        <span class="block font-bold">Total Servicios</span>
-                        <span class="block text-lg">{{ tab.totalServices | cop }}</span>
-                    </div>
-
-                    <div class="mt-2">
-                        <span class="block font-bold">Auxilio de Transporte</span>
-                        <span class="block text-lg">{{ tab.transportAllowance | cop }}</span>
-                        @let auxDias = (tab.transportDays || 0) + (tab.legacyTransportDays || 0);
-                        <small class="text-surface-500">
-                            {{ auxDias }} {{ auxDias === 1 ? 'día' : 'días' }}
-                            @if (tab.legacyTransportDays > 0) {
-                                <span>· {{ tab.legacyTransportDays }} ya {{ tab.legacyTransportDays === 1 ? 'incluido' : 'incluidos' }} en las horas</span>
-                            }
-                        </small>
-                    </div>
-
-                    <div class="mt-2">
-                        <span class="block font-bold">Total a Pagar</span>
-                        <span class="block text-xl font-semibold">{{ tab.grandTotal | cop }}</span>
-                    </div>
-                </div>
-
-                <p-accordion>
-                    <p-accordion-panel class="mt-4" [value]="0">
-                        <p-accordion-header class="font-bold">Horas Trabajadas </p-accordion-header>
-                        <p-accordion-content>
-                            <app-table [settings]="tableSettingsHours" [title]="'Horas'" [data]="tab.hours" />
-                        </p-accordion-content>
-                    </p-accordion-panel>
-
-                    <p-accordion-panel class="mt-4" [value]="1">
-                        <p-accordion-header class="font-bold">Servicios Prestados </p-accordion-header>
-                        <p-accordion-content>
-                            <app-table [settings]="tableSettingsServices" [title]="'Servicios'" [data]="tab.services" />
-                        </p-accordion-content>
-                    </p-accordion-panel>
-                </p-accordion>
-            </p-accordion-content>
-        </p-accordion-panel>
+    @if (!lEventBilling?.billing?.length) {
+        <app-empty-state title="Sin liquidación" message="Este evento aún no ha sido liquidado. Usa el botón «Liquidar Evento» para generarla." />
     }
-</p-accordion>
+
+    <p-accordion>
+        @for (tab of lEventBilling?.billing; track tab._id) {
+            <p-accordion-panel [value]="tab._id">
+                <p-accordion-header>
+                    <ng-template #toggleicon let-active="active">
+                        <app-accordion-toggle-icon [active]="active" />
+                    </ng-template>
+
+                    <div class="flex justify-between gap-2 w-full">
+                        <span class="font-bold whitespace-nowrap">{{ tab.employee }}</span>
+
+                        <div class="flex mr-4">
+                            <p-button
+                                icon="pi pi-paperclip"
+                                (click)="openReceiptDialog(tab); $event.stopPropagation()"
+                                class="mr-2"
+                                [severity]="tab.paymentReceipt ? 'info' : 'secondary'"
+                                [pTooltip]="tab.paymentReceipt ? 'Comprobante Adjunto - Reemplazar' : 'Adjuntar Comprobante de Pago'"
+                                tooltipPosition="top"
+                            />
+                            <p-button icon="pi pi-eye" (click)="seeBilling(tab); $event.stopPropagation()" class="mr-2" pTooltip="Ver Liquidación" tooltipPosition="top" severity="secondary" />
+                            <p-button icon="pi pi-share-alt" (click)="copyBillingLink(tab); $event.stopPropagation()" severity="success" pTooltip="Copiar Link Liquidación" tooltipPosition="top" />
+                        </div>
+                    </div>
+                </p-accordion-header>
+                <p-accordion-content>
+                    <div class="billing-content">
+                        <div class="mt-2">
+                            <span class="block font-bold">Cédula</span>
+                            <span class="block text-lg">{{ tab.cc }}</span>
+                        </div>
+
+                        <div class="mt-2">
+                            <span class="block font-bold">Total Horas</span>
+                            <span class="block text-lg">{{ tab.totalHours | cop }}</span>
+                        </div>
+
+                        <div class="mt-2">
+                            <span class="block font-bold">Total Servicios</span>
+                            <span class="block text-lg">{{ tab.totalServices | cop }}</span>
+                        </div>
+
+                        <div class="mt-2">
+                            <span class="block font-bold">Auxilio de Transporte</span>
+                            <span class="block text-lg">{{ tab.transportAllowance | cop }}</span>
+                            @let auxDias = (tab.transportDays || 0) + (tab.legacyTransportDays || 0);
+                            <small class="text-surface-500">
+                                {{ auxDias }} {{ auxDias === 1 ? 'día' : 'días' }}
+                                @if (tab.legacyTransportDays > 0) {
+                                    <span>· {{ tab.legacyTransportDays }} ya {{ tab.legacyTransportDays === 1 ? 'incluido' : 'incluidos' }} en las horas</span>
+                                }
+                            </small>
+                        </div>
+
+                        <div class="mt-2">
+                            <span class="block font-bold">Total a Pagar</span>
+                            <span class="block text-xl font-semibold">{{ tab.grandTotal | cop }}</span>
+                        </div>
+                    </div>
+
+                    <p-accordion>
+                        <p-accordion-panel class="mt-4" [value]="0">
+                            <p-accordion-header class="font-bold">Horas Trabajadas </p-accordion-header>
+                            <p-accordion-content>
+                                <app-table [settings]="tableSettingsHours" [title]="'Horas'" [data]="tab.hours" />
+                            </p-accordion-content>
+                        </p-accordion-panel>
+
+                        <p-accordion-panel class="mt-4" [value]="1">
+                            <p-accordion-header class="font-bold">Servicios Prestados </p-accordion-header>
+                            <p-accordion-content>
+                                <app-table [settings]="tableSettingsServices" [title]="'Servicios'" [data]="tab.services" />
+                            </p-accordion-content>
+                        </p-accordion-panel>
+                    </p-accordion>
+                </p-accordion-content>
+            </p-accordion-panel>
+        }
+    </p-accordion>
+</div>
 
 <p-dialog [visible]="receiptDialog()" (visibleChange)="receiptDialog.set($event)" [style]="{ width: '90vw', maxWidth: '480px' }" [breakpoints]="{ '640px': '95vw' }" header="Comprobante de Pago" [modal]="true" (onHide)="closeReceiptDialog()">
     <ng-template #content>

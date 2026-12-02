@@ -21,6 +21,7 @@ import { IPaymentReceipt } from '../../../../../../core/models/payment-receipt';
 import { IBillingHourRecord, IBillingServiceRecord, IEmployeeBilling } from '../../../../../../core/models/event-billing';
 import { NotificationService } from '@core/services/notification';
 import { ConfirmService } from '@core/services/confirm';
+import { EmptyState } from '@shared/components/empty-state/empty-state';
 
 // Espeja el allowlist del API: event/payment-receipt valida lo mismo.
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
@@ -33,7 +34,7 @@ const MAX_RECEIPT_BYTES = 3 * 1024 * 1024;
     styleUrls: ['./event-billing.scss'],
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [AccordionModule, Table, ButtonModule, TooltipModule, DialogModule, CopPipe, LongDatePipe, FileSizePipe, AccordionToggleIcon]
+    imports: [AccordionModule, Table, ButtonModule, TooltipModule, DialogModule, CopPipe, LongDatePipe, FileSizePipe, AccordionToggleIcon, EmptyState]
 })
 export class EventBilling {
     private readonly destroyRef = inject(DestroyRef);

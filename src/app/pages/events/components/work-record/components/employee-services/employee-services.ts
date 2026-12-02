@@ -135,6 +135,7 @@ export class EmployeeServices {
             _id: raw._id || undefined,
             employee: typeof raw.employee === 'object' ? (raw.employee?.name ?? '') : raw.employee,
             service: typeof raw.service === 'object' ? (raw.service?.service ?? '') : raw.service,
+            observations: raw.observations || null,
             eventId: this.eventId()
         } as unknown as IEmployeeService;
 

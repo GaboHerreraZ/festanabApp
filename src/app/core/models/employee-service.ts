@@ -8,7 +8,7 @@ export interface IEmployeeService {
     employee: string;
     quantity: number;
     cc: string;
-    observations: string;
+    observations: string | null;
     service: string;
     serviceId: string;
 }

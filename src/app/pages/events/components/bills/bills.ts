@@ -55,7 +55,7 @@ export class Bills {
         name: ['', Validators.required],
         value: [0, [Validators.required, Validators.min(1)]],
         paymentType: ['' as Bill['paymentType'] | '', Validators.required],
-        paymentCompany: ['' as Bill['paymentCompany'] | ''],
+        paymentCompany: [null as Bill['paymentCompany']],
         billType: [''],
         observations: [''],
         conciliation: [false]
@@ -80,10 +80,12 @@ export class Bills {
     };
 
     constructor() {
-        // The bank is only meaningful (and required) for transfers.
+        // The bank is only meaningful (and required) for transfers; otherwise it travels as null.
         this.form.controls.paymentType.valueChanges.pipe(takeUntilDestroyed()).subscribe((type) => {
             const company = this.form.controls.paymentCompany;
-            company.setValidators(type === 'Transferencia' ? [Validators.required] : []);
+            const isTransfer = type === 'Transferencia';
+            company.setValidators(isTransfer ? [Validators.required] : []);
+            if (!isTransfer) company.setValue(null, { emitEvent: false });
             company.updateValueAndValidity({ emitEvent: false });
         });
     }
@@ -113,8 +115,9 @@ export class Bills {
             return;
         }
 
-        const { _id, ...rest } = this.form.getRawValue();
-        const bill = { ...rest, ...(_id ? { _id } : {}), eventId: this.eventId() } as Bill;
+        const { _id, paymentCompany, ...rest } = this.form.getRawValue();
+        // El backend valida el enum: sin selección se envía null, no ''.
+        const bill = { ...rest, paymentCompany: paymentCompany || null, ...(_id ? { _id } : {}), eventId: this.eventId() } as Bill;
         this.eventService
             .addEditBill(bill)
             .pipe(takeUntilDestroyed(this.destroyRef))

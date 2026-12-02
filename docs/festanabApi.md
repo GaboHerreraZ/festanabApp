@@ -239,6 +239,45 @@ event-employees, billing, dashboard), `inventory`, `employee`, `customer`, `sett
 `get-totals-by-event` is the live (non-snapshot) rollup: rental/cost from `EventDetail`
 items, `value` from `Bill`, `total` from `Hour`.
 
+## A shift that crosses midnight becomes one record per day
+
+`add-hour` and `edit-hour` cut the range at **Bogota midnight** and store one `Hour` per
+calendar day it touches. A payload of 30-nov 06:00 → 1-dic 07:00 saves **two** records, each
+with its own `date`. `splitByBogotaDay` (`util/classify-worked-hours-v2.util.ts`) does the
+cutting and `priceHourByDay` (`service/hour-calculation.service.ts`) prices each segment.
+
+**Both routes therefore answer an array, even for a single record.** The client ignores the
+response and refetches, so nothing reads it — but a new caller must not expect one object.
+`edit-hour` whose new range spans days **deletes the original and creates the segments**, so
+the `_id` changes; editing already cleared approval, so nothing else is lost.
+
+**Splitting does not change what the shift pays — by company policy.** Two mechanisms keep
+it identical to the single record it replaces:
+
+- The **7-hour ordinary budget belongs to the shift, not to the day.** Segments are priced in
+  order, each receiving what the previous one left (`priceHour`'s third argument), so a
+  25-hour shift still yields 7 ordinary hours and 18 overtime rather than 7 per day. Giving
+  each day a fresh budget would move hours from extra to ordinary and make multi-day shifts
+  cheaper, which is the opposite of what the business wants. `ordinaryHoursUsed()` in
+  `build-rates.util.ts` reads the consumption back off a priced record.
+- `buildRates` rounds each record's `total` to the nearest 1000, so the parts can drift from
+  the whole by up to 500 per segment (18 h → 232.500 → 233.000 plus 7 h → 117.500 → 118.000
+  overshoots by 1.000). `priceHourByDay` prices the whole range once as a reference and gives
+  the **last segment the difference**, so the sum is exact. The trade-off: that record's
+  `total` is up to a few hundred pesos off what its own buckets would round to on their own —
+  the same way the `val*` buckets already do not sum to `total`.
+
+Verified against the live settings: 25 h → 350.000 both ways, 13 h crossing into the 8-dic
+holiday → 198.000 both ways, 59 h over 4 days → 871.000 both ways, and the bucket totals are
+identical, not just the money.
+
+Edge cases, all covered: a shift ending exactly at midnight stays **one** record (no empty
+second segment); an open shift (`endTime` null) is never split and gets cut when it is closed;
+holidays are resolved per segment, so a shift crossing into 8-dic lands in the holiday
+buckets only for that day. Adjacent segments touch at the cut instant, which
+`findOverlappingHour` does not count as overlap (strict `$gt`/`$lt`). Records written before
+this change keep their single-record shape; nothing was migrated.
+
 ## Hours and payroll: do not reimplement client-side
 
 An `Hour` stores both the hour count and the money for every Colombian labour category
@@ -254,7 +293,8 @@ API and runs on both `add-hour` and `edit-hour`:
 4. `classifyWorkedHoursV2` — walks the interval in **15-minute ticks** resolved in
    `America/Bogota`. This is why `startTime`/`endTime` must be sent as real timestamps, and
    why overnight and multi-day shifts classify correctly. Ordinary hours are consumed across
-   the whole range, so everything past hour 7 is overtime regardless of calendar day.
+   the whole range, so everything past hour 7 is overtime **within one record** — which is
+   why a shift crossing midnight is stored as one record per day (see below).
    Its tick loop adds a **full 0.25 h per tick** while `cursor < endMs`, so a shift is always
    rounded **up** to the next quarter hour from the start instant. `collectDateStringsBogota`
    in the same file enumerates calendar days (end-exclusive, matching the classifier) and

@@ -4,7 +4,9 @@ import { AuthGuard } from './app/core/guard/auth.guard';
 /**
  * Two shells: the authenticated area under `AppLayout` (guarded once, here) and the public pages
  * handed to customers and employees by link. Every screen is lazy so the login shell stays small.
- * `PublicLinkService` builds the customer-quotation / employee-billing URLs: keep them in sync.
+ * `PublicLinkService` builds the customer-quotation / employee-billing / employee-hours-record URLs:
+ * keep them in sync. `employee-hours-record` is reached from the topbar (`AppPublicLinks`); the two
+ * that carry ids are handed out by the event-detail tabs.
  */
 export const appRoutes: Routes = [
     {

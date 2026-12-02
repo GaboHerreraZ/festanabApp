@@ -84,6 +84,16 @@ messages and confirm dialogs are Spanish — match that when adding anything use
   customers/employees, so they must not depend on `AppLayout` or a session. Every route is
   `loadComponent`; the initial bundle must stay under the 1 MB budget in `angular.json`.
 
+The topbar carries the two screens that would otherwise need a hand-typed URL — `employee-hours-record`
+and `/debug` — both opened in a new tab. They live in `layout/component/app.public-links.ts`, **not**
+inline in `app.topbar.ts`, which stays presentational; that component is also where a third button
+goes, and the bar only has room for about one more before the logo and the five-ish round actions stop
+fitting a phone. `customer-quotation/:id` and `employee-billing/:eventId/:employeeId` are deliberately
+*not* there: they need ids, and the event-detail tabs already hand them out (`customer-quote.ts`,
+`event-billing.ts`). Note before putting any overlay in the topbar: it is `z-index: 997` and the
+sidebar is `999`, so a dialog left in the topbar's stacking context paints *under* the sidebar — it
+needs `appendTo="body"`.
+
 `/pages/event-detail/:id` is the central screen; its tabs (`quote`, `bills`, `work-record`,
 `customer-quote`) are real child routes. `work-record` then renders *its* four tabs
 (staff / hours / employee-services / settlement) as child **components**, not routes. Tab lists are

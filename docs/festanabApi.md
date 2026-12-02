@@ -138,7 +138,7 @@ still requires a token.
 
 | Service | Routes | Notes |
 | --- | --- | --- |
-| `DashboardService` (`event/dashboard`) | `cards`, `monthly-events`, `monthly-utility`, `monthly-hours` | token; the only handlers that return 200 |
+| `DashboardService` (`event/dashboard`) | `cards`, `monthly-events`, `monthly-utility`, `monthly-hours` | token; the only handlers that return 200. `cards` is one month, the other three are 12-month series and take a **year-only** query. Every money figure is imputed to the month of `event.date` — not to the date on the gasto or on the hour record — and the months are cut in `America/Bogota` |
 | `InventoryService` (`inventory`, a `CrudService`) | `get-inventory`, `get-inventory-by-name/:name`, `add-edit-item` | token; **no delete route exists**, so `remove()` throws |
 | `EmployeeService` (`employee`, a `CrudService`) | `get-employees`, `add-edit-employee`, `delete-employee/:id` | token |
 | `CustomerService` (`customer`, a `CrudService`) | `get-customers`, `add-edit-customer`, `get-customer-by-name/:name`, `delete-customer/:id` | token |
@@ -357,8 +357,19 @@ These are real, and they explain behaviour you will hit in this app:
   zero-based index the service needs inside `dashboardQuery` (`event.schema.ts`). Until
   Dec 2026 the API read it as zero-based while the client sent 1-12, so the cards showed the
   **following** month and December returned January of the next year with a blank label.
-  `DashboardService` still passes `{ year, month }` to all four calls, but only `cards` reads
-  `month` — `monthly-events`, `monthly-utility` and `monthly-hours` are yearly charts.
+  `DashboardService` still passes `{ year, month }` to all four calls, but only `cards` uses
+  `month`: `monthly-events`, `monthly-utility` and `monthly-hours` are yearly charts and now
+  declare `dashboardYearQuery`, so zod drops the client's `month` by construction instead of
+  the controller validating it and then ignoring it.
+- **Three different cost formulas, none of them equal.** The dashboard's monthly cost is
+  `Bill.value + Hour.total + EmployeeService.total`; `getTotalsByEvent` (the event-detail
+  header and the quote's `utility`) is `Bill.value + Hour.total + auxilio de transporte`, with
+  no employee services; the settlement's `grandTotal` per employee is hours + services, with no
+  gastos. So the monthly utility of the dashboard cannot be reconciled line by line with the
+  utility shown on an event — `npm run compare-dashboard -- <year>` in the API prints both with
+  the delta, which today is exactly *servicios de empleado − auxilio de transporte*. Folding the
+  allowance into the dashboard (it needs the per-day ownership rule, not a `$lookup`) is the
+  outstanding half.
 - **`cc` is a `Number` on `Employee` but a `String` on `Hour` and `EmployeeService`.**
   `getEmployeeEventsByCc` coerces with `Number(cc)` before matching employees. This app's
   `IEmployee.cc` is `number` while `IHour.cc` is `string`, mirroring the split.

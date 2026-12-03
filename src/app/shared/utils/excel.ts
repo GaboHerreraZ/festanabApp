@@ -19,14 +19,22 @@ export function safeFileName(name: string): string {
         .replace(/\s+/g, '_');
 }
 
+/**
+ * exceljs and file-saver are CommonJS. The dev server exposes their exports on the dynamic-import namespace,
+ * but the production build wraps them so they only live under `default` — read both or the export breaks in prod only.
+ */
+function cjsInterop<T>(mod: T): T {
+    return (mod as T & { default?: T }).default ?? mod;
+}
+
 /** Creates a workbook with ExcelJS loaded on demand, so the ~500 KB library stays out of the page chunk. */
 export async function createWorkbook(): Promise<Workbook> {
-    const ExcelJS = await import('exceljs');
+    const ExcelJS = cjsInterop(await import('exceljs'));
     return new ExcelJS.Workbook();
 }
 
 export async function saveWorkbook(workbook: Workbook, fileName: string): Promise<void> {
-    const { saveAs } = await import('file-saver');
+    const { saveAs } = cjsInterop(await import('file-saver'));
     const buffer = await workbook.xlsx.writeBuffer();
     saveAs(new Blob([buffer], { type: XLSX_MIME }), `${safeFileName(fileName)}.xlsx`);
 }

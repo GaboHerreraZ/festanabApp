@@ -33,7 +33,8 @@
 
         <div>
             <label for="servicePrice" class="block font-bold">Precio Servicio</label>
-            <p-inputnumber inputId="servicePrice" formControlName="servicePrice" mode="currency" [minFractionDigits]="0" currency="COP" fluid />
+            <p-inputnumber inputId="servicePrice" formControlName="servicePrice" mode="currency" [minFractionDigits]="0" [min]="0" currency="COP" fluid />
+            <app-field-error [control]="form.controls.servicePrice" message="Precio es requerido." />
         </div>
 
         <div>

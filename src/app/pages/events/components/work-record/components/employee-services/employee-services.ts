@@ -61,7 +61,7 @@ export class EmployeeServices {
         cc: [{ value: '', disabled: true }],
         service: [null as IService | string | null, Validators.required],
         serviceId: ['', Validators.required],
-        servicePrice: [{ value: 0, disabled: true }],
+        servicePrice: [0, [Validators.required, Validators.min(0)]],
         quantity: [1, [Validators.required, Validators.min(1)]],
         total: [{ value: 0, disabled: true }],
         date: [new Date()],
@@ -89,6 +89,7 @@ export class EmployeeServices {
     constructor() {
         // total is always price × quantity; both inputs funnel through recalcTotal.
         this.form.controls.quantity.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.recalcTotal());
+        this.form.controls.servicePrice.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.recalcTotal());
     }
 
     openDialog(item: IEmployeeService | null) {
